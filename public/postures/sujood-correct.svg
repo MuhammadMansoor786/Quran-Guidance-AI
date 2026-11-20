@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgSujoodCorrect" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#022c22" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="320" rx="16" fill="url(#bgSujoodCorrect)" stroke="#10b981" stroke-width="2"/>
+  <rect x="12" y="12" width="160" height="28" rx="8" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="1"/>
+  <text x="24" y="31" fill="#34d399" font-family="system-ui, sans-serif" font-size="12" font-weight="700">✅ SAHI (SUNNAH SUJOOD)</text>
+
+  <!-- Ground Line -->
+  <line x1="40" y1="270" x2="460" y2="270" stroke="#059669" stroke-width="3"/>
+
+  <!-- Sujood Body Correct -->
+  <!-- Feet: Toes firmly bent facing Qiblah on ground -->
+  <path d="M 90 270 L 105 245 L 125 245" fill="none" stroke="#f1f5f9" stroke-width="10" stroke-linecap="round"/>
+  <!-- Knees on ground -->
+  <path d="M 125 245 L 180 270" fill="none" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="180" cy="270" r="7" fill="#34d399"/>
+
+  <!-- Thighs & Torso (Elevated, belly away from thighs) -->
+  <path d="M 180 270 L 220 180 L 320 220" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Forehead & Nose on Ground -->
+  <circle cx="360" cy="254" r="16" fill="#f8fafc" stroke="#10b981" stroke-width="2"/>
+  <path d="M 374 256 L 380 268" stroke="#34d399" stroke-width="4" stroke-linecap="round"/> <!-- Nose touching floor -->
+  <circle cx="370" cy="270" r="6" fill="#34d399"/>
+
+  <!-- Arms: Elbows elevated high like wings, NOT flat on ground -->
+  <path d="M 305 210 L 325 155 L 340 268" fill="none" stroke="#e2e8f0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Hands flat on ground level with shoulders -->
+  <circle cx="340" cy="268" r="7" fill="#34d399"/>
+
+  <!-- Annotations -->
+  <g font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">
+    <circle cx="325" cy="145" r="4" fill="#34d399"/>
+    <text x="325" y="132" fill="#a7f3d0" font-weight="600" text-anchor="middle">Elbows elevated off floor</text>
+
+    <text x="210" y="225" fill="#a7f3d0" font-weight="600" text-anchor="middle">Stomach lifted from thighs</text>
+
+    <text x="80" y="235" fill="#a7f3d0" font-weight="600">Toes bent toward Qiblah</text>
+
+    <text x="390" y="295" fill="#a7f3d0" font-weight="600">Forehead &amp; Nose both firm</text>
+  </g>
+</svg>

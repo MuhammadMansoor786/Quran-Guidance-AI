@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgQiyamIncorrect" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#450a0a" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#2d0606" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="320" rx="16" fill="url(#bgQiyamIncorrect)" stroke="#ef4444" stroke-width="2"/>
+  <rect x="12" y="12" width="170" height="28" rx="8" fill="#ef4444" fill-opacity="0.2" stroke="#ef4444" stroke-width="1"/>
+  <text x="24" y="31" fill="#f87171" font-family="system-ui, sans-serif" font-size="12" font-weight="700">❌ GHALAT (COMMON ERRORS)</text>
+
+  <!-- Ground Line -->
+  <line x1="40" y1="280" x2="460" y2="280" stroke="#991b1b" stroke-width="3"/>
+
+  <!-- Qiyam Body Incorrect -->
+  <!-- Feet excessively wide or turned outward -->
+  <path d="M 205 280 L 225 195 L 245 130" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 295 280 L 275 195 L 245 130" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round"/>
+  <!-- Uneven feet -->
+  <path d="M 185 280 L 210 280" stroke="#ef4444" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 290 280 L 315 270" stroke="#ef4444" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Slouching Torso -->
+  <path d="M 245 130 Q 235 95 250 65" stroke="#ef4444" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- Head looking upward at ceiling or eyes wandering -->
+  <circle cx="250" cy="45" r="18" fill="#f8fafc" stroke="#ef4444" stroke-width="2"/>
+  <line x1="255" y1="40" x2="360" y2="20" stroke="#ef4444" stroke-width="2" stroke-dasharray="3,3"/>
+  <text x="368" y="24" fill="#fca5a5" font-family="system-ui, sans-serif" font-size="11" font-weight="600">Gaze looking up</text>
+
+  <!-- Slouched / dangling arms or fiddling with clothes -->
+  <path d="M 240 80 L 220 120 L 215 150" stroke="#fca5a5" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 255 80 L 275 120 L 280 150" stroke="#fca5a5" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Annotations -->
+  <g font-family="system-ui, sans-serif" font-size="11" fill="#fecaca">
+    <text x="120" y="55" fill="#fca5a5" font-weight="600">Looking up / Wandering gaze</text>
+    <text x="120" y="110" fill="#fca5a5" font-weight="600">Arms dangling or fidgeting</text>
+    <text x="120" y="165" fill="#fca5a5" font-weight="600">Hunched spine / Slouching</text>
+    <text x="100" y="260" fill="#fca5a5" font-weight="600">Feet unnaturally wide / uneven</text>
+  </g>
+</svg>

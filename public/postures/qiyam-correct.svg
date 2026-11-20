@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgQiyamCorrect" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#022c22" stop-opacity="0.8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="320" rx="16" fill="url(#bgQiyamCorrect)" stroke="#10b981" stroke-width="2"/>
+  <rect x="12" y="12" width="160" height="28" rx="8" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="1"/>
+  <text x="24" y="31" fill="#34d399" font-family="system-ui, sans-serif" font-size="12" font-weight="700">✅ SAHI (SUNNAH QIYAM)</text>
+
+  <!-- Ground Line -->
+  <line x1="40" y1="280" x2="460" y2="280" stroke="#059669" stroke-width="3"/>
+
+  <!-- Qiyam Body Correct -->
+  <!-- Feet shoulder-width apart & parallel facing Qiblah -->
+  <path d="M 230 280 L 230 200 L 245 130" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 260 280 L 260 200 L 245 130" stroke="#cbd5e1" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 220 280 L 240 280" stroke="#34d399" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 250 280 L 270 280" stroke="#34d399" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Torso (Upright spine) -->
+  <path d="M 245 130 L 245 65" stroke="#10b981" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- Head upright with Gaze at place of Sujood -->
+  <circle cx="245" cy="45" r="18" fill="#f8fafc" stroke="#10b981" stroke-width="2"/>
+  <!-- Sightline down to floor -->
+  <line x1="252" y1="48" x2="330" y2="280" stroke="#34d399" stroke-width="1.5" stroke-dasharray="3,3"/>
+  <circle cx="330" cy="280" r="4" fill="#34d399"/>
+  <text x="340" y="275" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="11" font-weight="600">Spot of Sujood</text>
+
+  <!-- Hands folded: Right hand holding left wrist/forearm over chest -->
+  <path d="M 235 85 Q 245 110 255 110" stroke="#e2e8f0" stroke-width="8" stroke-linecap="round"/>
+  <rect x="235" y="98" width="22" height="14" rx="4" fill="#34d399"/>
+
+  <!-- Annotations -->
+  <g font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0">
+    <text x="120" y="50" fill="#a7f3d0" font-weight="600">Gaze fixed at Sujood spot</text>
+    <text x="110" y="105" fill="#a7f3d0" font-weight="600">Right over left on chest</text>
+    <text x="120" y="160" fill="#a7f3d0" font-weight="600">Spine upright &amp; calm</text>
+    <text x="120" y="260" fill="#a7f3d0" font-weight="600">Feet parallel (not wide)</text>
+  </g>
+</svg>

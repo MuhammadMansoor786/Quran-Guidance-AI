@@ -1,0 +1,6 @@
+{
+  "name": "Quran Companion AI",
+  "description": "Smart AI-powered Quran memorization, recitation error checking, audio listening companion, authentic statistics, Masnoon Duain, Zakat calculator, Halal ingredient checker, situation-based spiritual guidance, and Islamic inheritance (Wirasat) calculator.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
