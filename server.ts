@@ -4,8 +4,69 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { evaluateRecitation, normalizeArabic } from './src/utils/quranArabicCompare.ts';
-import { lookupIngredientLocally } from './src/data/halalIngredientsData.ts';
-import { findSpiritualGuidance, SPIRITUAL_GUIDANCE_PRESETS } from './src/data/spiritualGuidanceData.ts';
+import { findSpiritualGuidance, getLocalizedSpiritualEmpathy, getLocalizedSpiritualSunnah, SPIRITUAL_GUIDANCE_PRESETS } from './src/data/spiritualGuidanceData.ts';
+import { registerApiRoutes } from './server/apiRoutes.ts';
+
+type SupportedLanguage = 'en' | 'ur' | 'roman';
+
+const VALID_LANGUAGES = new Set<SupportedLanguage>(['en', 'ur', 'roman']);
+
+function normalizeLanguage(value: unknown): SupportedLanguage {
+  if (typeof value !== 'string') return 'roman';
+  const cleaned = value.trim().toLowerCase();
+  if (VALID_LANGUAGES.has(cleaned as SupportedLanguage)) {
+    return cleaned as SupportedLanguage;
+  }
+  return 'roman';
+}
+
+function resolveLanguage(languageValue: unknown, legacyValue?: unknown): SupportedLanguage {
+  if (typeof languageValue === 'string') {
+    const cleaned = languageValue.trim().toLowerCase();
+    if (VALID_LANGUAGES.has(cleaned as SupportedLanguage)) {
+      return cleaned as SupportedLanguage;
+    }
+  }
+  if (typeof legacyValue === 'string') {
+    const legacy = legacyValue.trim().toLowerCase();
+    if (legacy === 'en' || legacy === 'english') return 'en';
+    if (legacy === 'ur' || legacy === 'urdu' || legacy.includes('urdu') && !legacy.includes('roman')) return 'ur';
+    if (legacy === 'roman' || legacy.includes('roman')) return 'roman';
+  }
+  return normalizeLanguage(languageValue);
+}
+
+function getLanguageLabel(lang: SupportedLanguage): string {
+  if (lang === 'en') return 'English';
+  if (lang === 'ur') return 'Urdu script (اردو)';
+  return 'Roman Urdu';
+}
+
+function getLanguageInstruction(lang: SupportedLanguage): string {
+  if (lang === 'en') {
+    return 'Write ALL explanations, Tafseer summaries, empathy notes, reflections, practical steps, and feedback strictly in clear English.';
+  }
+  if (lang === 'ur') {
+    return 'Write ALL explanations, Tafseer summaries, empathy notes, reflections, practical steps, and feedback strictly in natural Urdu script (اردو).';
+  }
+  return 'Write ALL explanations, Tafseer summaries, empathy notes, reflections, practical steps, and feedback strictly in natural Roman Urdu (Urdu written in the Latin alphabet).';
+}
+
+function getQuranDisclaimer(lang: SupportedLanguage, detailed = false): string {
+  if (lang === 'ur') {
+    return detailed
+      ? 'یہ جواب قرآنِ مجید اور مستند تفاسیر (مثلاً تفسیر ابنِ کثیر) کی روشنی میں تیار کیا گیا ہے۔ Quran Guidance AI ایک معاون نظام ہے، مفتی نہیں، اور فتویٰ جاری نہیں کرتا۔'
+      : 'AI پر مبنی اسلامی معاون — مفتی نہیں؛ قرآن اور تفسیر کے حوالے فراہم کرتا ہے۔';
+  }
+  if (lang === 'roman') {
+    return detailed
+      ? 'Yeh jawab Quran-e-Majeed aur mustanad Tafaseer (maslan Tafseer Ibn Kathir) ki roshni mein hai. Quran Guidance AI ek AI assistant hai, Mufti nahi, aur Fatwa jari nahi karta.'
+      : 'AI-powered Islamic assistant. Mufti nahi — sirf Quran aur Tafseer ke hawale deta hai.';
+  }
+  return detailed
+    ? 'This answer is based strictly on the Holy Quran and authentic Tafseer (such as Tafseer Ibn Kathir). Quran Guidance AI is an AI assistant, not a Mufti, and does not issue Fatwas.'
+    : 'AI-powered Islamic assistant. Not a Mufti — provides Quran & Tafseer references.';
+}
 
 dotenv.config();
 
@@ -53,7 +114,10 @@ app.post('/api/check-recitation', async (req, res) => {
       surahNumber,
       ayahRange,
       simulatedTranscribedText,
-    } = req.body;
+      language,
+    } = req.body || {};
+
+    const lang = normalizeLanguage(language);
 
     if (!expectedText) {
       return res.status(400).json({ error: 'expectedText is required' });
@@ -82,12 +146,12 @@ Listen to the audio recording with extreme precision:
 1. Transcribe the user's exact spoken recitation into Arabic script (without harakat/tashkeel).
 2. If the user skipped any words, do not invent them.
 3. If the user mispronounced or substituted words, transcribe the phonetic word they actually uttered in Arabic letters.
-4. Provide 1-2 concise pedagogical notes in English on their recitation (e.g., flow, clear stops, pronunciation).
+4. Provide 1-2 concise pedagogical notes strictly in ${getLanguageLabel(lang)} on their recitation (e.g., flow, clear stops, pronunciation). ${getLanguageInstruction(lang)} Keep "transcribedArabic" strictly in Arabic script.
 
 Respond ONLY with valid JSON in this exact structure:
 {
   "transcribedArabic": "the Arabic text the user recited",
-  "tajweedNotes": ["note 1", "note 2"]
+  "tajweedNotes": ["note 1 in ${getLanguageLabel(lang)}", "note 2 in ${getLanguageLabel(lang)}"]
 }`;
 
         const response = await ai.models.generateContent({
@@ -113,7 +177,13 @@ Respond ONLY with valid JSON in this exact structure:
         console.warn('Gemini audio processing warning, falling back to local evaluation:', err?.message || err);
         // Fallback: If audio analysis encountered an issue, provide normalized expected text as reference
         transcribedArabic = normalizeArabic(expectedText);
-        geminiNotes.push('Audio evaluated with local alignment engine.');
+        geminiNotes.push(
+          lang === 'ur'
+            ? 'آڈیو کا تجزیہ مقامی الائنمنٹ انجن سے کیا گیا ہے۔'
+            : lang === 'roman'
+              ? 'Audio ka tajziya local alignment engine se kiya gaya hai.'
+              : 'Audio evaluated with local alignment engine.'
+        );
       }
     } else {
       // Offline / fallback mode
@@ -777,7 +847,8 @@ function isClearlyOffTopic(query: string): boolean {
 // Quran Guidance AI endpoint
 app.post('/api/quran-opinion', async (req, res) => {
   try {
-    const { question, preferredLanguage = 'auto' } = req.body;
+    const { question, preferredLanguage = 'auto', language } = req.body || {};
+    const lang = resolveLanguage(language, preferredLanguage);
 
     if (!question || typeof question !== 'string' || !question.trim()) {
       return res.status(400).json({ error: 'Question is required' });
@@ -787,24 +858,51 @@ app.post('/api/quran-opinion', async (req, res) => {
 
     // Check off-topic rule
     if (isClearlyOffTopic(trimmedQuestion)) {
+      const offTopicAnswer =
+        lang === 'ur'
+          ? 'میں "Quran Guidance AI" ہوں، ایک مخصوص اسلامی معاون جو صرف قرآنِ مجید اور مستند تفاسیر (مثلاً تفسیر ابنِ کثیر) کی روشنی میں جوابات دیتا ہے۔ براہِ کرم قرآن، اسلامی تعلیمات، تفسیر یا روحانی رہنمائی سے متعلق سوال پوچھیں۔'
+          : lang === 'roman'
+            ? 'Main "Quran Guidance AI" hoon, ek makhsus Islamic assistant jo sirf Quran-e-Majeed aur mustanad Tafaseer (maslan Tafseer Ibn Kathir) ki roshni mein jawab deta hai. Barah-e-karam Quran, Islamic taleemat, Tafseer ya roohani rehnumai se mutaliq sawal poochhein.'
+            : 'I am "Quran Guidance AI", a specialized Islamic assistant dedicated solely to answering questions in the light of the Holy Quran and authentic Tafaseer (such as Tafseer Ibn Kathir). Please ask a question related to the Holy Quran, Islamic teachings, Tafseer, or spiritual guidance.';
+      const offTopicExplanation =
+        lang === 'ur'
+          ? 'سوالات قرآنِ مجید، مستند تفسیر یا روزمرہ اسلامی رہنمائی سے متعلق ہونے چاہئیں۔'
+          : lang === 'roman'
+            ? 'Sawalat Quran-e-Majeed, mustanad Tafseer ya rozmarra Islamic rehnumai se mutaliq hone chahiye.'
+            : 'Questions must pertain to the Holy Quran, authentic Tafseer, or Islamic guidance in daily life.';
+      const offTopicFollowUps =
+        lang === 'ur'
+          ? [
+              'مشکل وقت میں صبر کے بارے میں قرآن کیا فرماتا ہے؟',
+              'آیت الکرسی کی تفسیر کیا ہے؟',
+              'سورہ الاسراء کے مطابق والدین کے ساتھ کیسا برتاؤ ہونا چاہیے؟',
+            ]
+          : lang === 'roman'
+            ? [
+                'Mushkil waqt mein sabr ke bare mein Quran kya farmata hai?',
+                'Ayat-ul-Kursi ki tafseer kya hai?',
+                'Surah Al-Isra ke mutabiq walidain ke sath kaisa sulook hona chahiye?',
+              ]
+            : [
+                'What does the Quran say about patience (Sabr) in hardship?',
+                'What is the Tafseer of Ayat-ul-Kursi?',
+                'How should Muslims treat their parents according to Surah Al-Isra?',
+              ];
       return res.json({
         success: true,
         data: {
           isOffTopic: true,
           hasSufficientInfo: true,
-          directAnswer: 'I am "Quran Guidance AI", a specialized Islamic assistant dedicated solely to answering questions in the light of the Holy Quran and authentic Tafaseer (such as Tafseer Ibn Kathir). Please ask a question related to the Holy Quran, Islamic teachings, Tafseer, or spiritual guidance.',
+          language: lang,
+          directAnswer: offTopicAnswer,
           verses: [],
           tafseerReference: {
             sourceName: 'Quran Guidance AI Guidelines',
-            explanation: 'Questions must pertain to the Holy Quran, authentic Tafseer, or Islamic guidance in daily life.'
+            explanation: offTopicExplanation,
           },
-          suggestedFollowUps: [
-            'What does the Quran say about patience (Sabr) in hardship?',
-            'What is the Tafseer of Ayat-ul-Kursi?',
-            'How should Muslims treat their parents according to Surah Al-Isra?'
-          ],
-          disclaimer: 'AI-powered Islamic assistant. Not a Mufti — provides Quran & Tafseer references.'
-        }
+          suggestedFollowUps: offTopicFollowUps,
+          disclaimer: getQuranDisclaimer(lang, false),
+        },
       });
     }
 
@@ -816,7 +914,8 @@ Strict Rules to Follow:
 1. Zero Hallucination: NEVER invent or guess any Islamic ruling, Ayah, or Hadith. If you don't know the exact answer from authentic sources, set hasSufficientInfo to false and directAnswer to: "I don't have enough authentic information to answer this." Do not invent citations or fabricate Tafseer quotes.
 2. Always Provide References: Every answer MUST include the exact Surah Name, Ayah Number, and the reference of the Tafseer used (specifically citing Tafseer Ibn Kathir or other established classical Tafaseer).
 3. No Personal Opinions (Fatwas): You are an AI, not a Mufti. Do not issue Fatwas or personal opinions. Just provide what the Quran and Tafseer say about the topic.
-5. Language: Answer clearly and respectfully in the language the user asked the question (English, Urdu, Arabic, etc.).
+5. Language (STRICT): Requested language code is "${lang}" (${getLanguageLabel(lang)}). ${getLanguageInstruction(lang)} Write directAnswer explanations, tafseerReference.explanation, and suggestedFollowUps strictly in ${getLanguageLabel(lang)}.
+5b. Arabic Quranic Verses (CRITICAL RULE): Whenever ANY Quranic verse (Ayah) is quoted in directAnswer or verses[].arabicText, it MUST be written strictly in Arabic script with full harakat on its own dedicated line followed by its (Surah Name X:Y) citation. NEVER replace an Arabic Quranic verse with an English or Urdu translation.
 6. Visual Comparison for Namaz Postures: Whenever explaining physical postures of Namaz / Salah (like Qiyam, Takbeer, Ruku, Qawmah/I'tidal, Sujood, Jalsah, or Tashahhud/Qa'dah), you MUST provide a side-by-side comparison using a Markdown Table in directAnswer. Create two columns: "✅ Correct Posture (Sahi)" and "❌ Incorrect Posture (Ghalat)". In each column, provide a highly detailed, exact visual description of body alignment (spine, head, arms, elbows, knees, feet/toes, gaze direction). Use Markdown image formatting ![Correct Posture](/postures/ruku-correct.svg) and ![Incorrect Posture](/postures/ruku-incorrect.svg) (or /postures/sujood-correct.svg, /postures/qiyam-correct.svg, or image placeholder URL) so it visually structures a side-by-side layout in the chat. Never give a flat text explanation for postures; always use this comparative table format.
 7. Zakat & Ushr Calculator Mode (PHASE 5): Whenever the user asks for Zakat or Ushr calculation, you MUST switch to "Zakat Calculator Mode", act as an expert Islamic Zakat Calculator, and strictly follow these parameters:
 - Wealth Zakat (Gold, Silver, Cash): Rate is 2.5%; Gold Nisab is 7.5 Tola (approx 87.48g); Silver Nisab is 52.5 Tola (approx 612.36g); Cash/Savings evaluated based on Silver Nisab; Deductions: Always subtract immediate debts/liabilities before applying the 2.5% rate.
@@ -859,9 +958,11 @@ Set hasSufficientInfo to false if details are missing and include this exact pro
 3. Output Format: Provide a very clear, step-by-step mathematical breakdown in the user's language, showing the exact amount, fraction, and percentage for each heir. Always cite Surah An-Nisa 4:11-12 and authentic Tafseer Ibn Kathir.`;
 
         const userPrompt = `User Question: "${trimmedQuestion}"
-Preferred Language: ${preferredLanguage}
+Requested Language Code: ${lang} (${getLanguageLabel(lang)})
+${getLanguageInstruction(lang)}
+CRITICAL: Whenever quoting ANY Quranic verse (Ayah) inside directAnswer, display the verse strictly in Arabic script with harakat on its own dedicated line followed by (Surah Name X:Y). Do NOT replace the Arabic verse with an English or Urdu translation.
 
-Provide the answer strictly following the rules, with verified Surah Name, Ayah Number, Arabic verse, translation, and authentic Tafseer (such as Tafseer Ibn Kathir). Remember:
+Provide the answer strictly following the rules, with verified Surah Name, Ayah Number, Arabic verse (with harakat), translation, and authentic Tafseer (such as Tafseer Ibn Kathir). Remember:
 - If explaining Namaz postures, always use the 2-column comparative Markdown table with visual images.
 - If user asks for Zakat or Ushr calculation, switch to "Zakat Calculator Mode" and strictly follow the 2.5% rate, 7.5 Tola gold / 52.5 Tola silver nisab, debt deduction, 10% natural / 5% artificial irrigation for Ushr, and prompt for missing details if incomplete.
 - If user asks about Namaz-e-Janaza or Masnoon Duas, explain the 4 Takbeers (NO Ruku, NO Sujood) and distinguish the exact Duas for Baligh vs Na-baligh boy vs Na-baligh girl with full Harakat and authentic references (Hisn-ul-Muslim, Abu Dawood, Tirmidhi).
@@ -923,7 +1024,8 @@ Provide the answer strictly following the rules, with verified Surah Name, Ayah 
           success: true,
           data: {
             ...parsedData,
-            disclaimer: 'This answer is based strictly on the Holy Quran and authentic Tafseer (such as Tafseer Ibn Kathir). Quran Guidance AI is an AI assistant, not a Mufti, and does not issue Fatwas.'
+            language: lang,
+            disclaimer: getQuranDisclaimer(lang, true),
           }
         });
       } catch (geminiError: any) {
@@ -938,38 +1040,73 @@ Provide the answer strictly following the rules, with verified Surah Name, Ayah 
     );
 
     if (matched) {
+      const fallbackLanguageNotice =
+        lang === 'ur'
+          ? 'نوٹ: لائیو AI سروس فی الحال دستیاب نہیں، اس لیے مقامی مستند حوالہ دکھایا جا رہا ہے۔ قرآنی آیات عربی متن میں محفوظ رکھی گئی ہیں:\n\n'
+          : lang === 'roman'
+            ? 'Note: Live AI service is waqt dastyab nahi hai, is liye local mustanad hawala dikhaya ja raha hai. Quranic ayaat Arabic matn mein mehfooz rakhi gayi hain:\n\n'
+            : '';
       return res.json({
         success: true,
         data: {
           isOffTopic: false,
           hasSufficientInfo: true,
-          directAnswer: matched.directAnswer,
+          language: lang,
+          directAnswer: `${fallbackLanguageNotice}${matched.directAnswer}`,
           verses: matched.verses,
           tafseerReference: matched.tafseerReference,
           suggestedFollowUps: matched.suggestedFollowUps,
-          disclaimer: 'This answer is based strictly on the Holy Quran and Tafseer Ibn Kathir. Quran Guidance AI is an AI assistant, not a Mufti, and does not issue Fatwas.'
+          disclaimer: getQuranDisclaimer(lang, true),
         }
       });
     }
 
     // Zero-hallucination rule when information cannot be verified
+    const noMatchAnswer =
+      lang === 'ur'
+        ? 'اس سوال کے لیے مقامی مستند حوالہ جات میں کوئی عین مطابق نتیجہ نہیں ملا۔ غیر مصدقہ حوالہ نہ دینے کے اصول کے تحت میں صرف تصدیق شدہ قرآنی آیات اور مستند تفاسیر (مثلاً تفسیر ابنِ کثیر) پیش کرتا ہوں۔ براہِ کرم اپنا سوال واضح کریں یا کسی مستند عالمِ دین سے رجوع کریں۔'
+        : lang === 'roman'
+          ? 'Is sawal ke liye local mustanad references mein koi exact match nahi mila. Zero-hallucination usool ke tahat main sirf tasdeeq-shuda Quranic ayaat aur mustanad Tafaseer (maslan Tafseer Ibn Kathir) pesh karta hoon. Barah-e-karam apna sawal mazeed wazeh karein ya kisi mustanad aalim-e-deen se ruju karein.'
+          : "I don't have enough authentic information to answer this. To adhere to strict zero-hallucination Islamic scholarship standards, I only cite verified Quranic verses and classical Tafaseer (such as Tafseer Ibn Kathir). Please rephrase your query or ask about established Quranic themes.";
+    const noMatchExplanation =
+      lang === 'ur'
+        ? 'سخت تصدیقی اصول: مستند ماخذ کے بغیر کوئی اسلامی حکم، آیت یا حدیث فرض نہیں کی جاتی۔'
+        : lang === 'roman'
+          ? 'Sakht tasdeeqi usool: mustanad hawale ke baghair koi Islamic hukm, ayah ya hadith farz nahi ki jaati.'
+          : 'Strict zero-hallucination rule: No Islamic ruling, Ayah, or Hadith is guessed or invented without verified authentic sources.';
+    const noMatchFollowUps =
+      lang === 'ur'
+        ? [
+            'صبر کے بارے میں قرآن کیا فرماتا ہے؟',
+            'آیت الکرسی کا مفہوم اور تفسیر کیا ہے؟',
+            'سورہ الاسراء میں والدین کے کیا حقوق بیان ہوئے ہیں؟',
+          ]
+        : lang === 'roman'
+          ? [
+              'Sabr ke bare mein Quran kya farmata hai?',
+              'Ayat-ul-Kursi ka mafhoom aur tafseer kya hai?',
+              'Surah Al-Isra mein walidain ke kya huqooq bayan hue hain?',
+            ]
+          : [
+              'What does the Quran say about patience (Sabr)?',
+              'What is the meaning and commentary of Ayat-ul-Kursi?',
+              'What are the rights of parents according to Surah Al-Isra?',
+            ];
+
     return res.json({
       success: true,
       data: {
         isOffTopic: false,
         hasSufficientInfo: false,
-        directAnswer: "I don't have enough authentic information to answer this. To adhere to strict zero-hallucination Islamic scholarship standards, I only cite verified Quranic verses and classical Tafaseer (such as Tafseer Ibn Kathir). Please rephrase your query or ask about established Quranic themes.",
+        language: lang,
+        directAnswer: noMatchAnswer,
         verses: [],
         tafseerReference: {
           sourceName: 'Tafseer Verification Standard',
-          explanation: 'Strict zero-hallucination rule: No Islamic ruling, Ayah, or Hadith is guessed or invented without verified authentic sources.'
+          explanation: noMatchExplanation,
         },
-        suggestedFollowUps: [
-          'What does the Quran say about patience (Sabr)?',
-          'What is the meaning and commentary of Ayat-ul-Kursi?',
-          'What are the rights of parents according to Surah Al-Isra?'
-        ],
-        disclaimer: 'AI-powered Islamic assistant. Not a Mufti — provides Quran & Tafseer references.'
+        suggestedFollowUps: noMatchFollowUps,
+        disclaimer: getQuranDisclaimer(lang, false),
       }
     });
 
@@ -982,96 +1119,13 @@ Provide the answer strictly following the rules, with verified Surah Name, Ayah 
   }
 });
 
-// Halal / Haram Ingredient Checker Endpoint (Phase 6)
-app.post('/api/halal-check', async (req, res) => {
-  try {
-    const { query } = req.body;
-    if (!query || typeof query !== 'string' || !query.trim()) {
-      return res.status(400).json({ error: 'Query is required' });
-    }
-
-    const trimmedQuery = query.trim();
-
-    if (ai) {
-      try {
-        const prompt = `Role: You are an expert Islamic Halal Food & Chemical Evaluator in "Halal Checker Mode".
-The user has inquired about this ingredient / chemical / food product: "${trimmedQuery}".
-
-Strict Rules:
-1. Categorization: Clearly categorize the ingredient into EXACTLY ONE of three categories:
-   - "halal" (Permissible - e.g., 100% plant-based or synthetic) -> emoji: "✅"
-   - "haram" (Forbidden - e.g., pork derivatives, insects, alcohol) -> emoji: "❌"
-   - "mashkook" (Doubtful - needs more detail, e.g., if it can be both plant or animal derived, source unspecified) -> emoji: "⚠️"
-2. Scientific & Islamic Explanation:
-   - scientificExplanation: Provide a brief, accurate explanation of what the ingredient actually is (its chemical structure/general source).
-   - islamicRuling: Explain why it falls into that category according to Islamic dietary laws.
-   - Do NOT declare a specific brand's product as strictly halal/haram unless the ingredient itself is universally one or the other.
-3. Quran/Hadith Reference: Cite Surah Al-Baqarah 2:168/2:173, Surah Al-Ma'idah 5:3/5:90, Surah Al-A'raf 7:157, or Sahih al-Bukhari #52 on doubtful matters.
-
-Respond ONLY with valid JSON in this exact format:
-{
-  "category": "halal" | "haram" | "mashkook",
-  "emoji": "✅" | "❌" | "⚠️",
-  "title": "Clear Ingredient Name (and E-Code if applicable)",
-  "scientificExplanation": "concise scientific origin",
-  "islamicRuling": "concise Islamic dietary ruling",
-  "quranReference": "exact Surah/Ayah or Hadith citation",
-  "isBrandDisclaimer": true
-}`;
-
-        const response = await ai.models.generateContent({
-          model: 'gemini-3.8-flash',
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
-          },
-        });
-
-        const rawJson = response.text?.trim() || '{}';
-        const parsed = JSON.parse(rawJson);
-
-        return res.json({
-          success: true,
-          result: {
-            category: parsed.category || 'mashkook',
-            emoji: parsed.emoji || (parsed.category === 'halal' ? '✅' : parsed.category === 'haram' ? '❌' : '⚠️'),
-            title: parsed.title || trimmedQuery,
-            scientificExplanation: parsed.scientificExplanation || '',
-            islamicRuling: parsed.islamicRuling || '',
-            quranReference: parsed.quranReference || 'Surah Al-Baqarah (2:168), Sahih al-Bukhari #52',
-            isBrandDisclaimer: true,
-          },
-        });
-      } catch (err: any) {
-        console.warn('Gemini halal check failed, falling back to local lookup:', err?.message || err);
-      }
-    }
-
-    // Fallback to local verified database lookup
-    const local = lookupIngredientLocally(trimmedQuery);
-    return res.json({
-      success: true,
-      result: {
-        category: local.status,
-        emoji: local.emoji,
-        title: local.ingredientName,
-        scientificExplanation: local.scientificSource,
-        islamicRuling: local.islamicRuling,
-        quranReference: local.quranHadithReference,
-        isBrandDisclaimer: true,
-      },
-    });
-  } catch (error: any) {
-    console.error('Error in Halal Checker API:', error);
-    return res.status(500).json({ error: 'Failed to evaluate ingredient', details: error.message || String(error) });
-  }
-});
+// Migrated /api/halal-check and FastAPI backend routes are registered via registerApiRoutes below.
 
 // Phase 7: Situation-Based Spiritual Guidance (Emotional Support) Endpoint
 app.post('/api/spiritual-guidance', async (req, res) => {
   try {
-    const { feeling, situation, userLanguage = 'English' } = req.body;
+    const { feeling, situation, userLanguage = 'English', language } = req.body || {};
+    const lang = resolveLanguage(language, userLanguage);
     const combinedQuery = `${feeling || ''} ${situation || ''}`.trim();
 
     if (!combinedQuery) {
@@ -1083,41 +1137,42 @@ app.post('/api/spiritual-guidance', async (req, res) => {
         const prompt = `Role: You are a compassionate, knowledgeable Islamic counselor in "Spiritual Guide Mode".
 The user is reaching out with this emotion / life situation:
 "${combinedQuery}"
-Preferred Language: ${userLanguage}
+Requested Language Code: ${lang} (${getLanguageLabel(lang)})
+${getLanguageInstruction(lang)}
 
 Strict Guidelines (PHASE 7):
-1. Empathy First: Acknowledge their feelings with a polite, comforting, and deeply empathetic response. Validate their emotional state with warmth, softness, and understanding. Do NOT judge, scold, or preach harshly.
-2. Quranic Reference: Provide a relevant comforting Ayah from the Holy Quran that brings tranquility (Sakeenah), hope, and guidance for this specific situation. Include the exact Surah name, verse number, Arabic text with full Harakat/tashkeel, and translation in ${userLanguage}. Include a concise, heartwarming reflection.
-3. Masnoon Dua: Provide an authentic Masnoon Dua that the Prophet Muhammad (ﷺ) recited or recommended for such situations. Include the exact Arabic text with full Harakat, translation in ${userLanguage}, authentic Hadith reference (e.g. Sahih al-Bukhari, Sahih Muslim, Tirmidhi, Abu Dawood, Hisn-ul-Muslim), and guidance on how to recite it.
-4. Tone: Keep the tone extremely gentle, supportive, and full of hope, reminding the soul of Allah's near presence and infinite mercy.
-5. Practical Sunnah Steps: Provide 3-4 gentle, soothing Sunnah practices (e.g. Wudu, deep breath dhikr, prayer, charity).
+1. Empathy First: Acknowledge their feelings with a polite, comforting, and deeply empathetic response strictly in ${getLanguageLabel(lang)}. Validate their emotional state with warmth, softness, and understanding. Do NOT judge, scold, or preach harshly.
+2. Quranic Reference: Provide a relevant comforting Ayah from the Holy Quran that brings tranquility (Sakeenah), hope, and guidance for this specific situation. Include the exact Surah name, verse number, Arabic text strictly in Arabic script with full Harakat/tashkeel (do NOT replace arabicText with a translation), and translation in ${getLanguageLabel(lang)}. Include a concise, heartwarming reflection in ${getLanguageLabel(lang)}.
+3. Masnoon Dua: Provide an authentic Masnoon Dua that the Prophet Muhammad (ﷺ) recited or recommended for such situations. Include the exact Arabic text with full Harakat, title, translation, and howToRecite guidance in ${getLanguageLabel(lang)}, plus authentic Hadith reference (e.g. Sahih al-Bukhari, Sahih Muslim, Tirmidhi, Abu Dawood, Hisn-ul-Muslim).
+4. Tone: Keep the tone extremely gentle, supportive, and full of hope, reminding the soul of Allah's near presence and infinite mercy. Never invent Quranic verses or Hadith, and never issue personal fatwas.
+5. Practical Sunnah Steps: Provide 3-4 gentle, soothing Sunnah practices strictly in ${getLanguageLabel(lang)}.
 
 Respond ONLY with valid JSON in this exact structure:
 {
-  "empathy": "A polite, comforting, and empathetic response acknowledging their feelings",
+  "empathy": "A polite, comforting, and empathetic response in ${getLanguageLabel(lang)}",
   "quranVerse": {
     "surahName": "Surah Name",
     "surahNumber": 12,
     "ayahNumber": "86",
     "arabicText": "Arabic text with full harakat",
     "transliteration": "Latin transliteration",
-    "translation": "Translation in requested language",
-    "reflection": "Warm, inspiring 1-2 sentence reflection on why this verse brings peace"
+    "translation": "Translation in ${getLanguageLabel(lang)}",
+    "reflection": "Warm, inspiring 1-2 sentence reflection in ${getLanguageLabel(lang)}"
   },
   "masnoonDua": {
-    "title": "Title of the Dua",
+    "title": "Title of the Dua in ${getLanguageLabel(lang)}",
     "arabicText": "Exact Arabic text with full harakat",
     "transliteration": "Latin transliteration",
-    "translation": "Translation in requested language",
+    "translation": "Translation in ${getLanguageLabel(lang)}",
     "reference": "Authentic Hadith or Quran reference",
-    "howToRecite": "When and how to recite gently"
+    "howToRecite": "When and how to recite gently in ${getLanguageLabel(lang)}"
   },
   "sunnahActions": [
-    "Sunnah action 1",
-    "Sunnah action 2",
-    "Sunnah action 3"
+    "Sunnah action 1 in ${getLanguageLabel(lang)}",
+    "Sunnah action 2 in ${getLanguageLabel(lang)}",
+    "Sunnah action 3 in ${getLanguageLabel(lang)}"
   ],
-  "gentleEncouragement": "A final soothing sentence full of hope"
+  "gentleEncouragement": "A final soothing sentence full of hope in ${getLanguageLabel(lang)}"
 }`;
 
         const response = await ai.models.generateContent({
@@ -1135,6 +1190,7 @@ Respond ONLY with valid JSON in this exact structure:
         if (parsed.empathy && parsed.quranVerse && parsed.masnoonDua) {
           return res.json({
             success: true,
+            language: lang,
             guidance: parsed,
           });
         }
@@ -1145,29 +1201,70 @@ Respond ONLY with valid JSON in this exact structure:
 
     // Fallback to local verified spiritual guidance presets
     const fallbackItem = findSpiritualGuidance(combinedQuery);
+    const localizedEmpathy =
+      lang === 'ur'
+        ? 'آپ کے جذبات فطری ہیں اور اس مشکل لمحے میں آپ اکیلے نہیں ہیں۔ اللہ تعالیٰ آپ کے دل کی ہر کیفیت سے واقف ہے اور وہی حقیقی سکون عطا فرمانے والا ہے۔'
+        : lang === 'roman'
+          ? (fallbackItem.romanEmpathy || 'Aap ke jazbaat fitri hain aur is mushkil lamhe mein aap akele nahi hain. Allah Ta\'ala aap ke dil ki har kaifiyat se waqif hai aur wohi haqeeqi sukoon ata farmane wala hai.')
+          : getLocalizedSpiritualEmpathy(fallbackItem, lang);
+    const localizedSunnah =
+      lang === 'ur'
+        ? [
+            'ٹھنڈے یا معتدل پانی سے وضو کر کے دل کو پرسکون کریں۔',
+            'دو رکعت نمازِ حاجت یا شکر ادا کر کے اللہ سے دعا کریں۔',
+            'کچھ لمحے سکون سے بیٹھ کر ذکر اور استغفار کریں۔',
+          ]
+        : lang === 'roman'
+          ? (fallbackItem.romanSunnahPractices || [
+              'Thande ya motadil pani se wudu kar ke dil ko pur-sukoon karein.',
+              'Do rak\'ah namaz-e-hajat ya shukr ada kar ke Allah se dua karein.',
+              'Kuch lamhe sukoon se baith kar zikr aur istighfar karein.',
+            ])
+          : getLocalizedSpiritualSunnah(fallbackItem, lang);
+    const localizedEncouragement =
+      lang === 'ur'
+        ? 'بے شک ہر مشکل کے ساتھ آسانی ہے؛ اللہ کی رحمت پر یقین اور امید رکھیں۔'
+        : lang === 'roman'
+          ? (fallbackItem.romanComfortingReminder || 'Yaqeen rakhein ke har mushkil ke baad aasani hai; Allah ki rehmat har waqt qareeb hai.')
+          : fallbackItem.comfortingReminder;
+
     return res.json({
       success: true,
+      language: lang,
       guidance: {
-        empathy: fallbackItem.empathyOpening,
+        empathy: localizedEmpathy,
         quranVerse: {
           surahName: fallbackItem.quranVerse.surahName,
           surahNumber: fallbackItem.quranVerse.surahNumber,
           ayahNumber: fallbackItem.quranVerse.ayahNumber,
           arabicText: fallbackItem.quranVerse.arabicText,
           transliteration: fallbackItem.quranVerse.transliteration,
-          translation: userLanguage.toLowerCase().includes('urdu') ? fallbackItem.quranVerse.urduTranslation : fallbackItem.quranVerse.translation,
-          reflection: fallbackItem.quranVerse.reflection,
+          translation: lang === 'ur' ? fallbackItem.quranVerse.urduTranslation : fallbackItem.quranVerse.translation,
+          reflection:
+            lang === 'ur'
+              ? 'یہ آیت دل کو یاد دلاتی ہے کہ اللہ کے ذکر اور توکل میں ہی حقیقی سکون ہے۔'
+              : lang === 'roman'
+                ? 'Yeh ayah yaad dilati hai ke Allah ke zikr aur tawakkul mein hi haqeeqi sukoon hai.'
+                : fallbackItem.quranVerse.reflection,
         },
         masnoonDua: {
-          title: fallbackItem.masnoonDua.title,
+          title:
+            lang === 'ur'
+              ? 'سکون اور آسانی کی مسنون دعا'
+              : fallbackItem.masnoonDua.title,
           arabicText: fallbackItem.masnoonDua.arabicText,
           transliteration: fallbackItem.masnoonDua.transliteration,
-          translation: userLanguage.toLowerCase().includes('urdu') ? fallbackItem.masnoonDua.urduTranslation : fallbackItem.masnoonDua.translation,
+          translation: lang === 'ur' ? fallbackItem.masnoonDua.urduTranslation : fallbackItem.masnoonDua.translation,
           reference: fallbackItem.masnoonDua.reference,
-          howToRecite: fallbackItem.masnoonDua.howToRecite,
+          howToRecite:
+            lang === 'ur'
+              ? 'اس دعا کو سکون اور عاجزی کے ساتھ صبح و شام یا سجدے میں پڑھیں۔'
+              : lang === 'roman'
+                ? 'Is dua ko sukoon aur aajzi ke sath subah o shaam ya sujood mein parhein.'
+                : fallbackItem.masnoonDua.howToRecite,
         },
-        sunnahActions: fallbackItem.sunnahPractices,
-        gentleEncouragement: fallbackItem.comfortingReminder,
+        sunnahActions: localizedSunnah,
+        gentleEncouragement: localizedEncouragement,
       },
     });
 
@@ -1179,6 +1276,9 @@ Respond ONLY with valid JSON in this exact structure:
     });
   }
 });
+
+// Register all migrated backend API routes (auth, history, calculators, halal-check, admin, metal rates)
+registerApiRoutes(app, ai, __dirname);
 
 // Mount Vite or serve static files
 async function startServer() {

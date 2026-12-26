@@ -80,7 +80,7 @@ const SUGGESTED_QUERIES = [
 
 export const PhaseQuranOpinionAI: React.FC = () => {
   const { user: authUser, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
   const { startRecitationTarget, setActiveTab } = useQuran();
 
   const [inputQuery, setInputQuery] = useState('');
@@ -164,11 +164,11 @@ export const PhaseQuranOpinionAI: React.FC = () => {
       try {
         const response = await apiFetch(`/history/${authUser?.id}`);
         if (response.status === 401) {
-          logout('Your session expired. Please sign in again.');
+          logout(t('Your session expired. Please sign in again.'));
           return;
         }
         if (!response.ok) {
-          throw new Error(`Unable to load saved chat history (status ${response.status}).`);
+          throw new Error(`${t('Unable to load saved chat history')} (${response.status}).`);
         }
         const records = await response.json() as Array<{
           id: number;
@@ -182,7 +182,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
           typeof record.ai_response !== 'string' ||
           typeof record.timestamp !== 'string'
         )) {
-          throw new Error('The server returned an invalid chat history.');
+          throw new Error(t('The server returned an invalid chat history.'));
         }
         if (isCurrent) {
           setMessages(records.flatMap((record) => [
@@ -202,7 +202,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
         }
       } catch (error) {
         if (isCurrent) {
-          setHistoryError(error instanceof Error ? error.message : 'Unable to load saved chat history.');
+          setHistoryError(error instanceof Error ? error.message : t('Unable to load saved chat history'));
         }
       } finally {
         if (isCurrent) setHistoryLoading(false);
@@ -246,13 +246,14 @@ export const PhaseQuranOpinionAI: React.FC = () => {
         body: JSON.stringify({
           prompt: query,
           user_id: authUser?.id ?? null,
+          language,
         }),
-      });
+      }, language);
 
       const json = await res.json();
 
       if (res.status === 401) {
-        logout('Your session expired. Please sign in again.');
+        logout(t('Your session expired. Please sign in again.'));
         return;
       }
 
@@ -275,7 +276,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
               ? {
                   ...msg,
                   isLoading: false,
-                  rawText: json.error || 'Failed to retrieve authentic answer. Please try again.',
+                  rawText: json.error || t('Failed to retrieve authentic answer. Please try again.'),
                 }
               : msg
           )
@@ -288,7 +289,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
             ? {
                 ...msg,
                 isLoading: false,
-                rawText: 'Connection error. Please check your network and try again.',
+                rawText: t('Connection error. Please check your network and try again.'),
               }
             : msg
         )
@@ -305,7 +306,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
   };
 
   const handleClearHistory = () => {
-    if (confirm('Clear the current conversation from this view? Saved account history will remain available.')) {
+    if (confirm(t('Clear conversation confirm'))) {
       setMessages([]);
     }
   };
@@ -321,7 +322,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 max-w-5xl mx-auto">
       {/* Hero Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/80 via-stone-900 to-stone-950 border border-emerald-500/30 p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -329,48 +330,50 @@ export const PhaseQuranOpinionAI: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold tracking-wide uppercase">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Strict Zero-Hallucination Standard</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{t('Strict Zero-Hallucination Standard')}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex flex-wrap items-center gap-3">
               <ArabicAIAvatar className="w-10 h-10 sm:w-12 sm:h-12" />
-              Quran Guidance <span className="text-emerald-400">AI</span>
-              <span className="text-sm font-normal text-stone-400 font-arabic hidden sm:inline">
+              <span>{t('Quran Guidance AI')}</span>
+              <span dir="rtl" lang="ar" className="text-sm font-normal text-stone-400 font-arabic hidden sm:inline">
                 (قرآنی رہنمائی و تفاسیر)
               </span>
             </h1>
 
             <p className="text-stone-300 text-sm leading-relaxed">
-              Specialized Islamic assistant providing answers strictly grounded in the Holy Quran and authentic classical Tafaseer (such as <strong>Tafseer Ibn Kathir</strong>). Every response includes exact Surah and Ayah references.
+              {t('Quran Guidance AI subtitle')}
             </p>
 
             <div className="pt-1 text-xs text-stone-400 flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="flex items-center gap-1.5 text-emerald-400/90">
-                <Check className="w-3.5 h-3.5" /> No Speculation or Invented Rulings
+                <Check className="w-3.5 h-3.5 shrink-0" /> {t('No Speculation or Invented Rulings')}
               </span>
               <span className="flex items-center gap-1.5 text-emerald-400/90">
-                <Check className="w-3.5 h-3.5" /> Exact Ayah & Tafseer Citations
+                <Check className="w-3.5 h-3.5 shrink-0" /> {t('Exact Ayah & Tafseer Citations')}
               </span>
               <span className="flex items-center gap-1.5 text-amber-300/90">
-                <AlertCircle className="w-3.5 h-3.5" /> Not a Mufti (No Personal Fatwas)
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {t('Not a Mufti (No Personal Fatwas)')}
               </span>
             </div>
           </div>
 
-          <div className="flex md:flex-col items-center md:items-end justify-between gap-3 border-t md:border-t-0 md:border-l border-stone-800/80 pt-4 md:pt-0 md:pl-6">
-            <div className="text-right">
-              <div className="text-xs text-stone-400">Primary Tafseer Source</div>
-              <div className="text-sm font-bold text-emerald-300 font-serif">تفسير ابن كثير (Tafseer Ibn Kathir)</div>
+          <div className={`flex md:flex-col items-center md:items-end justify-between gap-3 border-t md:border-t-0 ${isRTL ? 'md:border-r md:pr-6' : 'md:border-l md:pl-6'} border-stone-800/80 pt-4 md:pt-0`}>
+            <div className={isRTL ? 'text-left' : 'text-right'}>
+              <div className="text-xs text-stone-400">{t('Primary Tafseer Source')}</div>
+              <div className="text-sm font-bold text-emerald-300 font-serif">
+                <span dir="rtl" lang="ar">تفسير ابن كثير</span> <span dir="ltr">(Tafseer Ibn Kathir)</span>
+              </div>
             </div>
 
             <button
               onClick={handleClearHistory}
               className="px-3 py-1.5 rounded-xl bg-stone-800/80 hover:bg-stone-700/80 text-stone-400 hover:text-stone-200 border border-stone-700/60 text-xs flex items-center space-x-1.5 transition-colors"
-              title="Reset conversation"
+              title={t('Reset conversation')}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Chat</span>
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('Reset Chat')}</span>
             </button>
           </div>
         </div>
@@ -380,10 +383,10 @@ export const PhaseQuranOpinionAI: React.FC = () => {
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-stone-400 px-1">
           <span className="font-semibold uppercase tracking-wider flex items-center gap-1.5 text-stone-300">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            Explore Authentic Quranic Topics
+            <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {t('Explore Authentic Quranic Topics')}
           </span>
-          <span className="hidden sm:inline text-stone-500">Click any prompt to ask immediately</span>
+          <span className="hidden sm:inline text-stone-500">{t('Click any prompt to ask immediately')}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -392,18 +395,18 @@ export const PhaseQuranOpinionAI: React.FC = () => {
               key={idx}
               onClick={() => handleAsk(item.query)}
               disabled={isLoading || historyLoading}
-              className="text-left p-3 rounded-2xl bg-stone-900/90 hover:bg-stone-850 border border-stone-800 hover:border-emerald-500/50 transition-all duration-200 group relative flex flex-col justify-between"
+              className={`${isRTL ? 'text-right' : 'text-left'} p-3 rounded-2xl bg-stone-900/90 hover:bg-stone-850 border border-stone-800 hover:border-emerald-500/50 transition-all duration-200 group relative flex flex-col justify-between`}
             >
               <div className="flex items-center justify-between w-full mb-1">
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                   item.lang === 'Urdu' ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
                 }`}>
-                  {item.category}
+                  {t(item.category)}
                 </span>
-                <ArrowRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-emerald-400 transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className={`w-3.5 h-3.5 text-stone-500 group-hover:text-emerald-400 transition-transform ${isRTL ? 'rotate-180 group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'}`} />
               </div>
               <div className={`text-xs font-medium text-stone-200 group-hover:text-white line-clamp-2 ${item.lang === 'Urdu' ? 'font-urdu' : ''}`}>
-                {item.title}
+                {t(item.title)}
               </div>
             </button>
           ))}
@@ -432,8 +435,8 @@ export const PhaseQuranOpinionAI: React.FC = () => {
             {msg.sender === 'user' && (
               <div className="flex justify-end">
                 <div className="max-w-2xl bg-emerald-600 text-white rounded-3xl rounded-tr-sm px-5 py-3.5 shadow-lg shadow-emerald-950/30">
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.query}</p>
-                  <div className="text-[10px] text-emerald-200/80 text-right mt-1.5 font-mono">
+                  <p dir="auto" className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.query}</p>
+                  <div dir="ltr" className="text-[10px] text-emerald-200/80 text-right mt-1.5 font-mono">
                     {msg.timestamp}
                   </div>
                 </div>
@@ -450,12 +453,12 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       <ArabicAIAvatar className="w-8 h-8" />
                       <div>
                         <div className="text-xs font-bold text-white flex items-center gap-2">
-                          Quran Guidance AI
+                          {t('Quran Guidance AI')}
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/30">
-                            Verified Source
+                            {t('Verified Source')}
                           </span>
                         </div>
-                        <div className="text-[10px] text-stone-400 font-mono">{msg.timestamp}</div>
+                        <div dir="ltr" className="text-[10px] text-stone-400 font-mono">{msg.timestamp}</div>
                       </div>
                     </div>
 
@@ -463,17 +466,17 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       <button
                         onClick={() => handleCopy(msg.id, `${msg.data?.directAnswer}\n\nReferences:\n${msg.data?.verses.map(v => `${v.surahName} [${v.surahNumber}:${v.ayahNumber}] - ${v.translation}`).join('\n')}\n\nTafseer: ${msg.data?.tafseerReference.sourceName} - ${msg.data?.tafseerReference.explanation}`)}
                         className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white text-xs flex items-center space-x-1.5 transition-colors border border-stone-700/50"
-                        title="Copy answer and references"
+                        title={t('Copy answer and references')}
                       >
                         {copiedId === msg.id ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-400">Copied</span>
+                            <span className="text-emerald-400">{t('Copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>Copy</span>
+                            <span>{t('Copy')}</span>
                           </>
                         )}
                       </button>
@@ -485,19 +488,19 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                     <div className="py-8 flex flex-col items-center justify-center space-y-3 text-stone-400">
                       <div className="w-7 h-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
                       <div className="text-xs font-medium animate-pulse">
-                        Consulting Holy Quran & Tafseer Ibn Kathir...
+                        {t('Consulting Holy Quran & Tafseer Ibn Kathir...')}
                       </div>
                     </div>
                   )}
 
                   {/* Raw text error or offline notice */}
                   {msg.rawText && (
-                    <div className="p-4 rounded-2xl bg-amber-950/30 border border-amber-800/40 text-amber-200 text-sm">
+                    <div dir="auto" className="p-4 rounded-2xl bg-amber-950/30 border border-amber-800/40 text-amber-200 text-sm">
                       {msg.rawText}
                     </div>
                   )}
                   {msg.plainText && (
-                    <div className="text-sm leading-relaxed text-stone-200">
+                    <div dir="auto" className="text-sm leading-relaxed text-stone-200">
                       <AnswerMarkdownRenderer content={msg.plainText} />
                     </div>
                   )}
@@ -512,8 +515,8 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       {msg.data.verses && msg.data.verses.length > 0 && (
                         <div className="space-y-3 pt-2">
                           <div className="flex items-center space-x-2 text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                            <BookOpen className="w-4 h-4" />
-                            <span>Quranic Reference Verses ({msg.data.verses.length})</span>
+                            <BookOpen className="w-4 h-4 shrink-0" />
+                            <span>{t('Quranic Reference Verses')} <span dir="ltr">({msg.data.verses.length})</span></span>
                           </div>
 
                           {msg.data.verses.map((verse, vIdx) => (
@@ -521,21 +524,21 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                               key={vIdx}
                               className="rounded-2xl bg-stone-950/80 border border-emerald-900/30 p-4 sm:p-5 space-y-3 relative overflow-hidden"
                             >
-                              <div className="flex items-center justify-between border-b border-stone-800/80 pb-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800/80 pb-2">
                                 <div className="flex items-center space-x-2">
-                                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold">
-                                    Surah {verse.surahName} [{verse.surahNumber}:{verse.ayahNumber}]
+                                  <span dir="ltr" className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold">
+                                    {t('Surah')} {verse.surahName} [{verse.surahNumber}:{verse.ayahNumber}]
                                   </span>
                                 </div>
 
-                                <div className="flex items-center space-x-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <button
                                     onClick={() => handlePracticeAyah(verse.surahNumber, verse.ayahNumber)}
                                     className="px-2.5 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/30 text-xs flex items-center space-x-1.5 transition-colors"
-                                    title="Practice reciting this Ayah"
+                                    title={t('Practice reciting this Ayah')}
                                   >
-                                    <Mic className="w-3.5 h-3.5" />
-                                    <span>Recite</span>
+                                    <Mic className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{t('Recite')}</span>
                                   </button>
                                   <button
                                     onClick={() => handleSpeakArabic(verse.arabicText, `verse-${msg.id}-${vIdx}`)}
@@ -544,22 +547,22 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                                         ? 'bg-emerald-600 text-white border-emerald-400 animate-pulse'
                                         : 'bg-stone-800 hover:bg-stone-750 text-emerald-300 border-stone-700'
                                     }`}
-                                    title="Listen to Arabic recitation"
+                                    title={speakingArabicKey === `verse-${msg.id}-${vIdx}` ? t('Stop audio') : t('Listen to Arabic recitation')}
                                   >
                                     {speakingArabicKey === `verse-${msg.id}-${vIdx}` ? (
-                                      <VolumeX className="w-3.5 h-3.5" />
+                                      <VolumeX className="w-3.5 h-3.5 shrink-0" />
                                     ) : (
-                                      <Volume2 className="w-3.5 h-3.5" />
+                                      <Volume2 className="w-3.5 h-3.5 shrink-0" />
                                     )}
-                                    <span>Pronounce</span>
+                                    <span>{speakingArabicKey === `verse-${msg.id}-${vIdx}` ? t('Stop audio') : t('Pronounce')}</span>
                                   </button>
                                   <button
                                     onClick={() => handleListenAyah(verse.surahNumber)}
                                     className="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs flex items-center space-x-1.5 transition-colors"
-                                    title="Listen to this full Surah"
+                                    title={t('Listen to this full Surah')}
                                   >
-                                    <Volume2 className="w-3.5 h-3.5 text-stone-400" />
-                                    <span>Full Surah</span>
+                                    <Volume2 className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                    <span>{t('Full Surah')}</span>
                                   </button>
                                 </div>
                               </div>
@@ -567,13 +570,14 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                               {/* Arabic Text */}
                               <div
                                 dir="rtl"
+                                lang="ar"
                                 className="text-xl sm:text-2xl font-quran text-right text-emerald-100 leading-loose py-2 select-text"
                               >
                                 {verse.arabicText}
                               </div>
 
                               {/* Translation */}
-                              <div className="text-xs sm:text-sm text-stone-300 italic bg-stone-900/60 rounded-xl p-3 border border-stone-800/60 leading-relaxed">
+                              <div dir="auto" className="text-xs sm:text-sm text-stone-300 italic bg-stone-900/60 rounded-xl p-3 border border-stone-800/60 leading-relaxed">
                                 "{verse.translation}"
                               </div>
                             </div>
@@ -584,19 +588,19 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       {/* Tafseer Reference Block */}
                       {msg.data.tafseerReference && (
                         <div className="rounded-2xl bg-stone-950/60 border border-stone-800 p-4 sm:p-5 space-y-2.5">
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                              <BookOpen className="w-3.5 h-3.5" />
-                              Tafseer Citation: {msg.data.tafseerReference.sourceName}
+                              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                              {t('Tafseer Citation:')} <span dir="auto">{msg.data.tafseerReference.sourceName}</span>
                             </span>
                             {msg.data.tafseerReference.specificContext && (
-                              <span className="text-[11px] text-stone-400 bg-stone-800/80 px-2 py-0.5 rounded">
+                              <span dir="auto" className="text-[11px] text-stone-400 bg-stone-800/80 px-2 py-0.5 rounded">
                                 {msg.data.tafseerReference.specificContext}
                               </span>
                             )}
                           </div>
 
-                          <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                          <p dir="auto" className="text-xs sm:text-sm text-stone-300 leading-relaxed">
                             {msg.data.tafseerReference.explanation}
                           </p>
                         </div>
@@ -605,17 +609,17 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       {/* Follow-up Question Suggestions */}
                       {msg.data.suggestedFollowUps && msg.data.suggestedFollowUps.length > 0 && (
                         <div className="pt-2 border-t border-stone-800/80 space-y-2">
-                          <div className="text-xs text-stone-400 font-medium">Related Authentic Inquiries:</div>
+                          <div className="text-xs text-stone-400 font-medium">{t('Related Authentic Inquiries:')}</div>
                           <div className="flex flex-wrap gap-2">
                             {msg.data.suggestedFollowUps.map((followUp, fIdx) => (
                               <button
                                 key={fIdx}
                                 onClick={() => handleAsk(followUp)}
                                 disabled={isLoading}
-                                className="text-xs px-3 py-1.5 rounded-xl bg-stone-800/80 hover:bg-stone-750 text-stone-300 hover:text-white border border-stone-700/60 transition-colors text-left flex items-center gap-1.5"
+                                className={`text-xs px-3 py-1.5 rounded-xl bg-stone-800/80 hover:bg-stone-750 text-stone-300 hover:text-white border border-stone-700/60 transition-colors ${isRTL ? 'text-right' : 'text-left'} flex items-center gap-1.5`}
                               >
-                                <span>{followUp}</span>
-                                <ArrowRight className="w-3 h-3 text-stone-500 shrink-0" />
+                                <span dir="auto">{followUp}</span>
+                                <ArrowRight className={`w-3 h-3 text-stone-500 shrink-0 ${isRTL ? 'rotate-180' : ''}`} />
                               </button>
                             ))}
                           </div>
@@ -626,7 +630,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                       {msg.data.disclaimer && (
                         <div className="text-[11px] text-stone-500 bg-stone-950/40 rounded-xl p-2.5 border border-stone-800/50 flex items-start gap-2">
                           <AlertCircle className="w-3.5 h-3.5 text-stone-400 shrink-0 mt-0.5" />
-                          <span>{msg.data.disclaimer}</span>
+                          <span>{t('AI disclaimer notice')}</span>
                         </div>
                       )}
                     </div>
@@ -651,23 +655,23 @@ export const PhaseQuranOpinionAI: React.FC = () => {
         >
           <div className="flex items-center justify-between px-2 text-xs text-stone-400">
             <span className="flex items-center gap-1.5 font-medium text-stone-300">
-              <MessageSquareQuote className="w-3.5 h-3.5 text-emerald-400" />
-              Ask Quran Guidance AI
+              <MessageSquareQuote className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              {t('Ask Quran Guidance AI')}
             </span>
 
             {/* Language preference selector */}
             <div className="flex items-center space-x-1.5">
-              <Globe className="w-3.5 h-3.5 text-stone-400" />
-              <span className="text-[11px] text-stone-400">Language:</span>
+              <Globe className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+              <span className="text-[11px] text-stone-400">{t('Language:')}</span>
               <select
                 value={preferredLang}
                 onChange={(e) => setPreferredLang(e.target.value as any)}
                 className="bg-stone-800 border border-stone-700 text-stone-200 text-xs rounded-lg px-2 py-0.5 focus:outline-none focus:border-emerald-500"
               >
-                <option value="auto">Auto-Detect</option>
-                <option value="en">English</option>
-                <option value="ur">اردو (Urdu)</option>
-                <option value="ar">العربية (Arabic)</option>
+                <option value="auto">{t('Auto-Detect')}</option>
+                <option value="en">{t('English')}</option>
+                <option value="ur">{t('Urdu Option Label')}</option>
+                <option value="ar">{t('Arabic Option Label')}</option>
               </select>
             </div>
           </div>
@@ -682,7 +686,7 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                   handleAsk();
                 }
               }}
-              placeholder="Ask any question in light of the Quran and Tafseer Ibn Kathir (English, اردو, العربية)..."
+              placeholder={t('Quran question input placeholder')}
               rows={2}
               className="flex-1 bg-stone-950 border border-stone-800 focus:border-emerald-500 text-stone-100 placeholder-stone-500 text-xs sm:text-sm rounded-xl p-3 resize-none focus:outline-none transition-colors"
             />
@@ -696,16 +700,16 @@ export const PhaseQuranOpinionAI: React.FC = () => {
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <Send className="w-4 h-4" />
-                  <span className="hidden sm:inline">Ask</span>
+                  <Send className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{t('Ask')}</span>
                 </>
               )}
             </button>
           </div>
 
-          <div className="flex items-center justify-between px-2 text-[11px] text-stone-500">
-            <span>Press <strong>Enter</strong> to submit, <strong>Shift+Enter</strong> for newline</span>
-            <span>Zero Hallucination Guaranteed</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-stone-500">
+            <span>{t('Press Enter to submit, Shift+Enter for newline')}</span>
+            <span>{t('Zero Hallucination Guaranteed')}</span>
           </div>
         </form>
       </div>

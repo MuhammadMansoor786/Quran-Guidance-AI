@@ -170,7 +170,7 @@ export const Phase6HalalChecker: React.FC = () => {
         summary: string;
         reasoning: string;
         islamic_references: string[];
-      }>('/api/halal-check', { query: aiQuery.trim() });
+      }>('/api/halal-check', { query: aiQuery.trim(), language }, language);
       setAiResult(data);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {

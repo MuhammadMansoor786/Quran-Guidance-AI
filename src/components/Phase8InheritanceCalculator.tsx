@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
-import { ApiError, apiPost } from '../utils/api.ts';
+import { ApiError, apiFetch, apiPost } from '../utils/api.ts';
 import {
   Scale,
   DollarSign,
@@ -340,11 +340,15 @@ export const Phase8InheritanceCalculator: React.FC = () => {
     }
 
     try {
-      const res = await fetch('/api/quran-opinion', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: textToAsk }),
-      });
+      const res = await apiFetch(
+        '/api/quran-opinion',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: textToAsk, language }),
+        },
+        language
+      );
       const data = await res.json();
       if (data?.data) {
         setAiResponse(data.data);

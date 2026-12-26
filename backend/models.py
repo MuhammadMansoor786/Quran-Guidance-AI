@@ -150,6 +150,10 @@ class ChatRequest(BaseModel):
         description="Legacy field; saved conversations use the authenticated user's ID.",
     )
     prompt: str = Field(..., min_length=1, description="The user's query or situation")
+    language: Optional[str] = Field(
+        "roman",
+        description="Optional response language: en, ur, or roman.",
+    )
 
 
 class ChatResponse(BaseModel):

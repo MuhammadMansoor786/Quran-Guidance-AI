@@ -27,7 +27,7 @@ import {
 export const Phase1RecitationChecker: React.FC = () => {
   const { recitationTarget } = useQuran();
   const { user: authUser, logout } = useAuth();
-  const { t, isRTL } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
 
   // Selection states
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(recitationTarget?.surahNum || 1);
@@ -208,18 +208,23 @@ export const Phase1RecitationChecker: React.FC = () => {
 
       const currentSurah = SURAHS_LIST.find((s) => s.number === selectedSurahNumber);
 
-      const response = await fetch('/api/check-recitation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audioBase64: audioBase64 || undefined,
-          mimeType: audioBlob?.type || 'audio/webm',
-          expectedText: targetArabicText,
-          surahNumber: selectedSurahNumber,
-          ayahRange: `${fromAyah}-${toAyah}`,
-          simulatedTranscribedText: overrideSimulatedText || undefined,
-        }),
-      });
+      const response = await apiFetch(
+        '/api/check-recitation',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioBase64: audioBase64 || undefined,
+            mimeType: audioBlob?.type || 'audio/webm',
+            expectedText: targetArabicText,
+            surahNumber: selectedSurahNumber,
+            ayahRange: `${fromAyah}-${toAyah}`,
+            simulatedTranscribedText: overrideSimulatedText || undefined,
+            language,
+          }),
+        },
+        language
+      );
 
       if (!response.ok) {
         throw new Error(`Server returned ${response.status}`);
@@ -260,23 +265,28 @@ export const Phase1RecitationChecker: React.FC = () => {
         }
 
         try {
-          const coachingResponse = await apiFetch('/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              user_id: authUser?.id ?? null,
-              prompt: [
-                'Give concise, supportive recitation and memorization coaching based on this evaluation.',
-                'Explain that text comparison cannot fully assess pronunciation or Tajweed; do not make unsupported claims.',
-                `Surah: ${currentSurah?.nameTransliterated || selectedSurahNumber}, ayahs ${fromAyah}-${toAyah}.`,
-                `Expected Quranic Arabic: ${targetArabicText}`,
-                `Recognized recitation: ${data.transcribedText || overrideSimulatedText || '(not available)'}`,
-                `Accuracy: ${data.evaluation.accuracyScore}%.`,
-                `Correct words: ${data.evaluation.correctWordsCount}; omissions: ${data.evaluation.omissionsCount}; substitutions: ${data.evaluation.substitutionsCount}; additions: ${data.evaluation.additionsCount}.`,
-                'Use clear Markdown headings and bullet points. Reply in the most suitable language for the user.',
-              ].join('\n'),
-            }),
-          });
+          const coachingResponse = await apiFetch(
+            '/chat',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                user_id: authUser?.id ?? null,
+                language,
+                prompt: [
+                  'Give concise, supportive recitation and memorization coaching based on this evaluation.',
+                  'Explain that text comparison cannot fully assess pronunciation or Tajweed; do not make unsupported claims.',
+                  `Surah: ${currentSurah?.nameTransliterated || selectedSurahNumber}, ayahs ${fromAyah}-${toAyah}.`,
+                  `Expected Quranic Arabic: ${targetArabicText}`,
+                  `Recognized recitation: ${data.transcribedText || overrideSimulatedText || '(not available)'}`,
+                  `Accuracy: ${data.evaluation.accuracyScore}%.`,
+                  `Correct words: ${data.evaluation.correctWordsCount}; omissions: ${data.evaluation.omissionsCount}; substitutions: ${data.evaluation.substitutionsCount}; additions: ${data.evaluation.additionsCount}.`,
+                  'Use clear Markdown headings and bullet points. Reply in the most suitable language for the user.',
+                ].join('\n'),
+              }),
+            },
+            language
+          );
           const coachingData = await coachingResponse.json().catch(() => null) as {
             ai_response?: string;
             detail?: string;

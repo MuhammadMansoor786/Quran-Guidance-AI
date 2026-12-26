@@ -37,16 +37,16 @@ const formatTime = (value: string | Date) => {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-const formatHistoryDate = (value: string) => {
+const formatHistoryDate = (value: string, t: (key: string) => string) => {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Recent';
+  if (Number.isNaN(date.getTime())) return t('Recent');
   const today = new Date();
   const sameDay = (left: Date, right: Date) =>
     left.getFullYear() === right.getFullYear() &&
     left.getMonth() === right.getMonth() &&
     left.getDate() === right.getDate();
-  if (sameDay(date, today)) return 'Today';
-  if (sameDay(date, new Date(Date.now() - 86400000))) return 'Yesterday';
+  if (sameDay(date, today)) return t('Today');
+  if (sameDay(date, new Date(Date.now() - 86400000))) return t('Yesterday');
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 };
 
@@ -109,7 +109,7 @@ const ChatResponseContent: React.FC<{ content: string }> = ({ content }) => {
 export const ModernChatDashboard: React.FC = () => {
   const { user } = useQuran();
   const { user: authUser, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [input, setInput] = useState('');
@@ -136,7 +136,7 @@ export const ModernChatDashboard: React.FC = () => {
           return;
         }
         if (!response.ok) {
-          throw new Error('Unable to load your chat history.');
+          throw new Error(t('Unable to load your chat history.'));
         }
         const data = await response.json() as HistoryItem[];
         if (!Array.isArray(data) || data.some((item) =>
@@ -145,12 +145,12 @@ export const ModernChatDashboard: React.FC = () => {
           typeof item.ai_response !== 'string' ||
           typeof item.timestamp !== 'string'
         )) {
-          throw new Error('The server returned an invalid chat history.');
+          throw new Error(t('The server returned an invalid chat history.'));
         }
         if (isCurrent) setHistory([...data].reverse());
       } catch (error) {
         if (isCurrent) {
-          setHistoryError(error instanceof Error ? error.message : 'Unable to load your chat history.');
+          setHistoryError(error instanceof Error ? error.message : t('Unable to load your chat history.'));
         }
       } finally {
         if (isCurrent) setHistoryLoading(false);
@@ -203,8 +203,8 @@ export const ModernChatDashboard: React.FC = () => {
       const response = await apiFetch('/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, user_id: authUser?.id ?? null }),
-      });
+        body: JSON.stringify({ prompt, user_id: authUser?.id ?? null, language }),
+      }, language);
       const data = await response.json().catch(() => null) as {
         id?: number | null;
         ai_response?: string;
@@ -213,15 +213,15 @@ export const ModernChatDashboard: React.FC = () => {
       } | null;
 
       if (response.status === 401) {
-        logout('Your session expired. Please sign in again.');
+        logout(t('Your session expired. Please sign in again.'));
         return;
       }
 
       if (!response.ok) {
-        throw new Error(typeof data?.detail === 'string' ? data.detail : 'The server could not process your request.');
+        throw new Error(typeof data?.detail === 'string' ? data.detail : t('The server could not process your request.'));
       }
       if (typeof data?.ai_response !== 'string' || !data.ai_response.trim()) {
-        throw new Error('The server returned an empty AI response. Please try again.');
+        throw new Error(t('The server returned an empty AI response. Please try again.'));
       }
 
       const aiMessage: ChatMessage = {
@@ -251,7 +251,7 @@ export const ModernChatDashboard: React.FC = () => {
         {
           id: `error-${Date.now()}`,
           role: 'assistant',
-          content: error instanceof Error ? error.message : 'Unable to connect to the Quran Guidance AI server.',
+          content: error instanceof Error ? error.message : t('Unable to connect to the Quran Guidance AI server.'),
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -261,34 +261,34 @@ export const ModernChatDashboard: React.FC = () => {
   };
 
   return (
-    <div className="relative mx-auto h-[calc(100vh-168px)] min-h-[620px] max-w-7xl overflow-hidden rounded-3xl border border-stone-800 bg-stone-950 shadow-2xl shadow-black/30">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="relative mx-auto h-[calc(100vh-168px)] min-h-[620px] max-w-7xl overflow-hidden rounded-3xl border border-stone-800 bg-stone-950 shadow-2xl shadow-black/30">
       <div className="flex h-full">
         {isSidebarOpen && (
           <button
             type="button"
-            aria-label="Close history panel"
+            aria-label={t('Close history panel')}
             className="absolute inset-0 z-30 bg-black/60 md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
 
         <aside
-          className={`absolute inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-stone-800 bg-stone-900/95 backdrop-blur-xl transition-transform md:static md:w-[300px] md:translate-x-0 ${
-            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          className={`absolute inset-y-0 ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} z-40 flex w-[280px] flex-col border-stone-800 bg-stone-900/95 backdrop-blur-xl transition-transform md:static md:w-[300px] md:translate-x-0 ${
+            isSidebarOpen ? 'translate-x-0' : isRTL ? 'translate-x-full' : '-translate-x-full'
           }`}
         >
           <div className="flex items-center justify-between border-b border-stone-800 px-5 py-4">
             <div className="flex items-center gap-2 text-white">
               <BookOpen className="h-5 w-5 text-emerald-400" />
-              <span className="font-bold">Chat History</span>
+              <span className="font-bold">{t('Chat History')}</span>
             </div>
             <button
               type="button"
               onClick={() => setIsSidebarOpen(false)}
               className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-800 hover:text-white md:hidden"
-              aria-label="Close sidebar"
+              aria-label={t('Close sidebar')}
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
             </button>
           </div>
 
@@ -299,7 +299,7 @@ export const ModernChatDashboard: React.FC = () => {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/40 transition hover:bg-emerald-500"
             >
               <Plus className="h-4 w-4" />
-              New conversation
+              {t('New conversation')}
             </button>
           </div>
 
@@ -318,15 +318,15 @@ export const ModernChatDashboard: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => openHistoryItem(item)}
-                  className="group w-full rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-stone-800 hover:bg-stone-800/70"
+                  className={`group w-full rounded-xl border border-transparent px-3 py-3 ${isRTL ? 'text-right' : 'text-left'} transition hover:border-stone-800 hover:bg-stone-800/70`}
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                      {formatHistoryDate(item.timestamp)}
+                      {formatHistoryDate(item.timestamp, t)}
                     </span>
-                    <span className="text-[10px] text-stone-600">{formatTime(item.timestamp)}</span>
+                    <span dir="ltr" className="text-[10px] text-stone-600">{formatTime(item.timestamp)}</span>
                   </div>
-                  <p className="break-words whitespace-normal [overflow-wrap:anywhere] text-xs leading-5 text-stone-300 group-hover:text-white">
+                  <p dir="auto" className="break-words whitespace-normal [overflow-wrap:anywhere] text-xs leading-5 text-stone-300 group-hover:text-white">
                     {item.user_prompt}
                   </p>
                 </button>
@@ -342,7 +342,7 @@ export const ModernChatDashboard: React.FC = () => {
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
                 className="rounded-xl border border-stone-800 bg-stone-950 p-2 text-stone-300 hover:text-white md:hidden"
-                aria-label="Open chat history"
+                aria-label={t('Open chat history')}
               >
                 <Menu className="h-4 w-4" />
               </button>
@@ -350,18 +350,18 @@ export const ModernChatDashboard: React.FC = () => {
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-sm font-bold text-white sm:text-base">Quran Guidance AI</h1>
+                <h1 className="text-sm font-bold text-white sm:text-base">{t('Quran Guidance AI')}</h1>
                 <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-emerald-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Online
+                  {t('Online')}
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
+              <div className={`hidden ${isRTL ? 'text-left' : 'text-right'} sm:block`}>
                 <p className="text-xs font-semibold text-white">{user.name}</p>
-                <p className="text-[10px] text-stone-500">{user.email}</p>
+                <p dir="ltr" className="text-[10px] text-stone-500">{user.email}</p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-600 text-sm font-bold text-white">
                 {user.name.charAt(0).toUpperCase()}
@@ -396,6 +396,7 @@ export const ModernChatDashboard: React.FC = () => {
                       <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>
                     )}
                     <p
+                      dir="ltr"
                       className={`mt-1 text-right text-[9px] ${
                         message.role === 'user' ? 'text-emerald-100/70' : 'text-stone-600'
                       }`}
@@ -424,7 +425,7 @@ export const ModernChatDashboard: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-stone-800 bg-stone-900 px-4 py-3 text-xs text-stone-400">
                     <LoaderCircle className="h-4 w-4 animate-spin text-emerald-400" />
-                    Reflecting...
+                    {t('Reflecting...')}
                   </div>
                 </div>
               )}
@@ -451,14 +452,14 @@ export const ModernChatDashboard: React.FC = () => {
                 }}
                 disabled={historyLoading}
                 rows={1}
-                placeholder="Ask about the Quran, Tafseer, duas..."
+                placeholder={t('Ask about the Quran, Tafseer, duas...')}
                 className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-stone-600"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isLoading || historyLoading}
                 className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-lg shadow-emerald-950/40 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Send message"
+                aria-label={t('Send message')}
               >
                 {isLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </button>

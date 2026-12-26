@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { apiFetch } from '../utils/api.ts';
 import {
   Heart,
   Sparkles,
@@ -224,14 +225,19 @@ export const Phase7SpiritualGuidance: React.FC = () => {
     setSelectedPresetId('');
 
     try {
-      const response = await fetch('/api/spiritual-guidance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          feeling: userFeelingInput,
-          userLanguage,
-        }),
-      });
+      const response = await apiFetch(
+        '/api/spiritual-guidance',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            feeling: userFeelingInput,
+            userLanguage,
+            language,
+          }),
+        },
+        language
+      );
 
       if (!response.ok) {
         throw new Error('Server request failed');

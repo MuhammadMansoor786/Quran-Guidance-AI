@@ -1,9 +1,37 @@
-export const API_BASE_URL = 'http://127.0.0.1:8000';
+export const API_BASE_URL = '';
 
-export const resolveApiUrl = (path: string): string =>
-  new URL(path, `${API_BASE_URL}/`).toString();
+export type ApiLanguage = 'en' | 'ur' | 'roman';
 
-export const apiFetch = (path: string, init: RequestInit = {}): Promise<Response> => {
+const LANGUAGE_AWARE_PATHS = new Set([
+  '/chat',
+  '/api/quran-opinion',
+  '/api/halal-check',
+  '/api/spiritual-guidance',
+  '/api/check-recitation',
+]);
+
+const attachLanguageToBody = (path: string, body: unknown, language?: ApiLanguage): unknown => {
+  const pathname = path.split('?')[0];
+  if (!language || !LANGUAGE_AWARE_PATHS.has(pathname)) return body;
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    return { ...(body as Record<string, unknown>), language };
+  }
+  return body;
+};
+
+export const resolveApiUrl = (path: string): string => {
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  if (!API_BASE_URL) {
+    return path.startsWith('/') ? path : `/${path}`;
+  }
+  return new URL(path, `${API_BASE_URL}/`).toString();
+};
+
+export const apiFetch = (
+  path: string,
+  init: RequestInit = {},
+  language?: ApiLanguage
+): Promise<Response> => {
   const headers = new Headers(init.headers);
   const token = localStorage.getItem('access_token') || localStorage.getItem('quran_auth_token');
 
@@ -11,7 +39,22 @@ export const apiFetch = (path: string, init: RequestInit = {}): Promise<Response
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  return fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  let body = init.body;
+  if (
+    language &&
+    typeof body === 'string' &&
+    LANGUAGE_AWARE_PATHS.has(path.split('?')[0])
+  ) {
+    try {
+      const parsed = JSON.parse(body) as unknown;
+      const merged = attachLanguageToBody(path, parsed, language);
+      body = JSON.stringify(merged);
+    } catch {
+      // Leave non-JSON bodies unchanged
+    }
+  }
+
+  return fetch(`${API_BASE_URL}${path}`, { ...init, headers, body });
 };
 
 export class ApiError extends Error {
@@ -34,12 +77,21 @@ const getErrorMessage = (detail: unknown): string | null => {
   return messages.length ? messages.join(' ') : null;
 };
 
-export const apiPost = async <T>(path: string, body: unknown): Promise<T> => {
-  const response = await apiFetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+export const apiPost = async <T>(
+  path: string,
+  body: unknown,
+  language?: ApiLanguage
+): Promise<T> => {
+  const payload = attachLanguageToBody(path, body, language);
+  const response = await apiFetch(
+    path,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    language
+  );
   const data = await response.json().catch(() => null) as { detail?: unknown } | null;
 
   if (!response.ok) {

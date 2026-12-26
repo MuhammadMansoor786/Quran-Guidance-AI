@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Image as ImageIcon } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext.tsx';
+
+const containsArabicScript = (value: string): boolean => /[\u0600-\u06FF]/.test(value);
+
+const CITATION_RE = /(\((?:Surah\s+[^)]*\d+:\d+|\d+:\d+)\))/gi;
 
 interface MarkdownImageProps {
   src: string;
@@ -8,6 +13,7 @@ interface MarkdownImageProps {
 }
 
 const MarkdownImage: React.FC<MarkdownImageProps> = ({ src, alt, isCorrect }) => {
+  const { t } = useLanguage();
   const [hasError, setHasError] = useState(false);
 
   // If placeholder URL or errored, render a tailored schematic representation
@@ -27,11 +33,11 @@ const MarkdownImage: React.FC<MarkdownImageProps> = ({ src, alt, isCorrect }) =>
             <XCircle className="w-6 h-6 text-rose-400" />
           )}
         </div>
-        <div className="text-xs font-bold uppercase tracking-wider mb-1">
-          {isCorrect ? '✅ Sunnah Posture Diagram' : '❌ Incorrect Alignment Diagram'}
+        <div className="text-xs font-bold uppercase tracking-wider mb-1 break-words">
+          {isCorrect ? `✅ ${t('Sunnah Posture Diagram')}` : `❌ ${t('Incorrect Alignment Diagram')}`}
         </div>
-        <div className="text-[11px] text-stone-300 max-w-xs leading-relaxed">
-          {alt || (isCorrect ? 'Visual posture alignment (Sahi)' : 'Common mistake alignment (Ghalat)')}
+        <div className="text-[11px] text-stone-300 max-w-xs leading-relaxed break-words">
+          {alt || (isCorrect ? t('Visual posture alignment (Sahi)') : t('Common mistake alignment (Ghalat)'))}
         </div>
       </div>
     );
@@ -58,7 +64,7 @@ const MarkdownImage: React.FC<MarkdownImageProps> = ({ src, alt, isCorrect }) =>
         }`}
       >
         {isCorrect ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
-        <span>{alt || (isCorrect ? 'Correct Posture (Sahi)' : 'Incorrect Posture (Ghalat)')}</span>
+        <span className="min-w-0 break-words">{alt || (isCorrect ? t('Correct Posture (Sahi)') : t('Incorrect Posture (Ghalat)'))}</span>
       </div>
     </div>
   );
@@ -90,7 +96,22 @@ const renderFormattedText = (rawText: string) => {
               </em>
             );
           }
-          return part;
+          // Preserve LTR direction for inline Quranic citations like (20:114) or (Surah 2:155)
+          const subParts = part.split(CITATION_RE);
+          if (subParts.length === 1) return part;
+          return (
+            <React.Fragment key={partIdx}>
+              {subParts.map((sub, subIdx) =>
+                subIdx % 2 === 1 ? (
+                  <span key={subIdx} dir="ltr" className="inline-block">
+                    {sub}
+                  </span>
+                ) : (
+                  sub
+                )
+              )}
+            </React.Fragment>
+          );
         })}
         {lineIdx < lines.length - 1 && <br />}
       </React.Fragment>
@@ -110,6 +131,7 @@ interface ParsedTable {
 }
 
 export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content }) => {
+  const { t } = useLanguage();
   if (!content) return null;
 
   // Split content into blocks: text blocks and table blocks
@@ -263,8 +285,22 @@ export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content 
                   );
                 }
 
+                const isArabicLine = containsArabicScript(trimmed);
+                if (isArabicLine) {
+                  return (
+                    <p
+                      key={lIdx}
+                      dir="rtl"
+                      lang="ar"
+                      className="text-right font-quran text-lg sm:text-xl leading-[2.1] text-emerald-100 break-words"
+                    >
+                      {renderFormattedText(trimmed)}
+                    </p>
+                  );
+                }
+
                 return (
-                  <p key={lIdx} dir="auto" className="leading-relaxed">
+                  <p key={lIdx} dir="auto" className="leading-relaxed break-words">
                     {renderFormattedText(trimmed)}
                   </p>
                 );
@@ -280,12 +316,12 @@ export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content 
         if (table.isPostureComparison) {
           return (
             <div key={bIdx} className="my-5 space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                  Physical Namaz Posture Comparison (Side-by-Side)
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center gap-1.5 min-w-0 break-words">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  {t('Physical Namaz Posture Comparison (Side-by-Side)')}
                 </span>
-                <span className="text-[11px] text-stone-500 font-mono">Sunnah vs Common Errors</span>
+                <span className="text-[11px] text-stone-500 font-mono shrink-0">{t('Sunnah vs Common Errors')}</span>
               </div>
 
               {table.rows.map((row, rIdx) => {
@@ -295,18 +331,18 @@ export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content 
                 return (
                   <div key={rIdx} className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
                     {/* Column 1: ✅ Correct Posture (Sahi) */}
-                    <div className="rounded-2xl bg-gradient-to-b from-emerald-950/40 to-stone-900 border-2 border-emerald-500/50 p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4">
-                      <div className="space-y-3">
+                    <div className="min-w-0 rounded-2xl bg-gradient-to-b from-emerald-950/40 to-stone-900 border-2 border-emerald-500/50 p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4">
+                      <div className="space-y-3 min-w-0">
                         {/* Header badge */}
-                        <div className="flex items-center justify-between border-b border-emerald-900/60 pb-2.5">
-                          <div className="flex items-center space-x-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                            <h4 className="text-xs sm:text-sm font-extrabold text-emerald-300 uppercase tracking-wide">
-                              {table.headers[0] || '✅ Correct Posture (Sahi)'}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/60 pb-2.5">
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                            <h4 className="text-xs sm:text-sm font-extrabold text-emerald-300 uppercase tracking-wide break-words">
+                              {table.headers[0] || `✅ ${t('Correct Posture (Sahi)')}`}
                             </h4>
                           </div>
-                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold">
-                            Sunnah Standard
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold shrink-0">
+                            {t('Sunnah Standard')}
                           </span>
                         </div>
 
@@ -314,36 +350,36 @@ export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content 
                         {correctCell.image && (
                           <MarkdownImage
                             src={correctCell.image.src}
-                            alt={correctCell.image.alt || 'Correct Posture'}
+                            alt={correctCell.image.alt || t('Correct Posture')}
                             isCorrect={true}
                           />
                         )}
 
                         {/* Detailed Alignment Points */}
-                        <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-2 pt-1">
+                        <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-2 pt-1 break-words min-w-0">
                           {renderFormattedText(correctCell.text)}
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-emerald-950 text-[11px] text-emerald-400/90 font-medium flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                        <span>Preserves stillness (Tum'anina) and complies with authentic Hadith</span>
+                        <span className="min-w-0 break-words">{t("Preserves stillness (Tum'anina) and complies with authentic Hadith")}</span>
                       </div>
                     </div>
 
                     {/* Column 2: ❌ Incorrect Posture (Ghalat) */}
-                    <div className="rounded-2xl bg-gradient-to-b from-rose-950/40 to-stone-900 border-2 border-rose-500/50 p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4">
-                      <div className="space-y-3">
+                    <div className="min-w-0 rounded-2xl bg-gradient-to-b from-rose-950/40 to-stone-900 border-2 border-rose-500/50 p-4 sm:p-5 shadow-xl flex flex-col justify-between space-y-4">
+                      <div className="space-y-3 min-w-0">
                         {/* Header badge */}
-                        <div className="flex items-center justify-between border-b border-rose-900/60 pb-2.5">
-                          <div className="flex items-center space-x-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                            <h4 className="text-xs sm:text-sm font-extrabold text-rose-300 uppercase tracking-wide">
-                              {table.headers[1] || '❌ Incorrect Posture (Ghalat)'}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-900/60 pb-2.5">
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0" />
+                            <h4 className="text-xs sm:text-sm font-extrabold text-rose-300 uppercase tracking-wide break-words">
+                              {table.headers[1] || `❌ ${t('Incorrect Posture (Ghalat)')}`}
                             </h4>
                           </div>
-                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-950 text-rose-300 border border-rose-500/40 font-bold">
-                            Common Pitfalls
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-950 text-rose-300 border border-rose-500/40 font-bold shrink-0">
+                            {t('Common Pitfalls')}
                           </span>
                         </div>
 
@@ -351,20 +387,20 @@ export const AnswerMarkdownRenderer: React.FC<{ content: string }> = ({ content 
                         {incorrectCell.image && (
                           <MarkdownImage
                             src={incorrectCell.image.src}
-                            alt={incorrectCell.image.alt || 'Incorrect Posture'}
+                            alt={incorrectCell.image.alt || t('Incorrect Posture')}
                             isCorrect={false}
                           />
                         )}
 
                         {/* Detailed Error Points */}
-                        <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-2 pt-1">
+                        <div className="text-xs sm:text-sm text-stone-200 leading-relaxed space-y-2 pt-1 break-words min-w-0">
                           {renderFormattedText(incorrectCell.text)}
                         </div>
                       </div>
 
                       <div className="pt-2 border-t border-rose-950 text-[11px] text-rose-400/90 font-medium flex items-center gap-1.5">
                         <XCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
-                        <span>Invalidates prayer or detracts from full spiritual reward</span>
+                        <span className="min-w-0 break-words">{t('Invalidates prayer or detracts from full spiritual reward')}</span>
                       </div>
                     </div>
                   </div>
