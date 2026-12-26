@@ -6,6 +6,14 @@ export interface QuranStatistic {
   category: 'general' | 'verses' | 'divisions';
 }
 
+export type StatisticsLanguage = 'en' | 'ur' | 'roman';
+
+export interface LocalizedFact {
+  title: { en: string; ur: string; roman: string };
+  content: { en: string; ur: string; roman: string };
+  reference: string;
+}
+
 export interface JuzDetail {
   juzNumber: number;
   nameArabic: string;
@@ -35,6 +43,14 @@ export interface ManzilDetail {
   endSurah: string;
   dayRecommended: string;
 }
+
+export const getLocalizedQuranFact = (
+  fact: { title: string; urduTitle: string; content: string },
+  language: StatisticsLanguage,
+): { title: string; content: string } =>
+  language === 'ur'
+    ? { title: fact.urduTitle, content: fact.content }
+    : { title: fact.title, content: fact.content };
 
 export const QURAN_GENERAL_STATS: QuranStatistic[] = [
   { label: "Total Surahs", value: 114, urduLabel: "کل سورتیں", subtext: "86 Makki (مکی) & 28 Madani (مدنی)", category: "general" },

@@ -12,7 +12,39 @@ export interface HalalIngredientItem {
   islamicRuling: string;
   commonProducts: string[];
   quranHadithReference: string;
+  romanStatusLabel?: string;
+  urduStatusLabel?: string;
+  romanScientificSource?: string;
+  urduScientificSource?: string;
+  romanIslamicRuling?: string;
+  urduIslamicRuling?: string;
 }
+
+export type HalalDataLanguage = 'en' | 'ur' | 'roman';
+
+export const getLocalizedHalalStatusLabel = (
+  item: HalalIngredientItem,
+  language: HalalDataLanguage,
+): string =>
+  language === 'ur' ? (item.urduStatusLabel || item.statusLabel)
+    : language === 'roman' ? (item.romanStatusLabel || item.statusLabel)
+      : item.statusLabel;
+
+export const getLocalizedHalalScientificSource = (
+  item: HalalIngredientItem,
+  language: HalalDataLanguage,
+): string =>
+  language === 'ur' ? (item.urduScientificSource || item.scientificSource)
+    : language === 'roman' ? (item.romanScientificSource || item.scientificSource)
+      : item.scientificSource;
+
+export const getLocalizedHalalIslamicRuling = (
+  item: HalalIngredientItem,
+  language: HalalDataLanguage,
+): string =>
+  language === 'ur' ? (item.urduIslamicRuling || item.islamicRuling)
+    : language === 'roman' ? (item.romanIslamicRuling || item.islamicRuling)
+      : item.islamicRuling;
 
 export const VERIFIED_HALAL_INGREDIENTS: HalalIngredientItem[] = [
   // --- HARAM INGREDIENTS (❌) ---

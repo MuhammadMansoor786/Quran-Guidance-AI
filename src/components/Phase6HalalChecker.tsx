@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { ApiError, apiPost } from '../utils/api.ts';
 import {
   VERIFIED_HALAL_INGREDIENTS,
   HalalIngredientItem,
   lookupIngredientLocally,
-  HalalStatus
+  HalalStatus,
+  getLocalizedHalalStatusLabel,
+  getLocalizedHalalScientificSource,
+  getLocalizedHalalIslamicRuling
 } from '../data/halalIngredientsData.ts';
 import {
   ShieldCheck,
@@ -39,6 +43,7 @@ interface ParsedBatchItem {
 
 export const Phase6HalalChecker: React.FC = () => {
   const { logout } = useAuth();
+  const { t, isRTL, language } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState<'quick' | 'multi' | 'ai'>('quick');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'halal' | 'haram' | 'mashkook'>('all');
@@ -187,20 +192,20 @@ export const Phase6HalalChecker: React.FC = () => {
   const batchVerdict = getOverallBatchVerdict();
 
   return (
-    <div className="max-w-6xl mx-auto space-y-7 pb-12">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-6xl mx-auto space-y-7 pb-12">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-emerald-950/70 via-stone-900 to-amber-950/60 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
           <div className="space-y-2">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Phase 6 — Halal / Haram Ingredient & E-Code Checker</span>
+              <span>{t('Phase 6 — Halal / Haram Ingredient & E-Code Checker')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center space-x-2">
-              <span>Halal Ingredient Checker (حلال و حرام فوڈ اجزاء)</span>
+              <span>{t('Halal Ingredient Checker')}</span>
             </h1>
             <p className="text-sm text-stone-300 max-w-2xl font-sans leading-relaxed">
-              Verify food chemicals, E-numbers (e.g. E471, Carmine E120, Gelatin), emulsifiers, and packaged goods with authentic scientific sources and Islamic dietary jurisprudence.
+              {t('Halal Checker intro')}
             </p>
           </div>
 
@@ -231,7 +236,7 @@ export const Phase6HalalChecker: React.FC = () => {
           }`}
         >
           <Search className="w-3.5 h-3.5" />
-          <span>E-Code & Chemical Catalog</span>
+          <span>{t('E-Code & Chemical Catalog')}</span>
         </button>
 
         <button
@@ -243,7 +248,7 @@ export const Phase6HalalChecker: React.FC = () => {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Multi-Ingredient Label Scanner</span>
+          <span>{t('Multi-Ingredient Label Scanner')}</span>
         </button>
 
         <button
@@ -255,7 +260,7 @@ export const Phase6HalalChecker: React.FC = () => {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Ask AI Halal Checker</span>
+          <span>{t('Ask AI Halal Checker')}</span>
         </button>
       </div>
 
@@ -279,7 +284,7 @@ export const Phase6HalalChecker: React.FC = () => {
               <Search className="w-4 h-4 text-stone-400 absolute left-4 top-3.5" />
               <input
                 type="text"
-                placeholder="Search any ingredient, chemical name, or E-code (e.g. E471, Carmine, Gelatin, L-cysteine, Shellac)..."
+                placeholder={t('Halal search placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-11 pr-4 py-3 rounded-2xl bg-stone-950 border border-stone-700 text-white text-xs sm:text-sm focus:outline-none focus:border-emerald-500 shadow-inner"
@@ -322,7 +327,7 @@ export const Phase6HalalChecker: React.FC = () => {
                     : 'bg-stone-950 text-stone-400 hover:text-emerald-300 border border-stone-800'
                 }`}
               >
-                <span>✅ Halal (Permissible)</span>
+                <span>{t('Halal (Permissible)')}</span>
               </button>
               <button
                 onClick={() => setStatusFilter('haram')}
@@ -332,7 +337,7 @@ export const Phase6HalalChecker: React.FC = () => {
                     : 'bg-stone-950 text-stone-400 hover:text-rose-300 border border-stone-800'
                 }`}
               >
-                <span>❌ Haram (Forbidden)</span>
+                <span>{t('Haram (Forbidden)')}</span>
               </button>
               <button
                 onClick={() => setStatusFilter('mashkook')}
@@ -342,7 +347,7 @@ export const Phase6HalalChecker: React.FC = () => {
                     : 'bg-stone-950 text-stone-400 hover:text-amber-300 border border-stone-800'
                 }`}
               >
-                <span>⚠️ Mashkook (Doubtful)</span>
+                <span>{t('Mashkook (Doubtful)')}</span>
               </button>
             </div>
           </div>
@@ -352,7 +357,7 @@ export const Phase6HalalChecker: React.FC = () => {
             {filteredCatalog.length === 0 ? (
               <div className="col-span-full bg-stone-900 border border-stone-800 rounded-3xl p-10 text-center text-stone-400 space-y-3">
                 <HelpCircle className="w-8 h-8 text-stone-500 mx-auto" />
-                <h4 className="text-base font-bold text-white">Ingredient Not in Instant Catalog</h4>
+                <h4 className="text-base font-bold text-white">{t('Ingredient Not in Instant Catalog')}</h4>
                 <p className="text-xs max-w-md mx-auto">
                   Try our live AI Halal Checker tab or enter an E-code number (e.g. E471, E120, E441) to analyze its scientific source.
                 </p>
@@ -404,7 +409,7 @@ export const Phase6HalalChecker: React.FC = () => {
                         <span
                           className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${badgeBg}`}
                         >
-                          {item.statusLabel}
+                          {getLocalizedHalalStatusLabel(item, language)}
                         </span>
                       </div>
 
@@ -412,10 +417,10 @@ export const Phase6HalalChecker: React.FC = () => {
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center space-x-1.5 text-stone-300 font-semibold">
                           <FlaskConical className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Scientific / General Source:</span>
+                          <span>{t('Scientific / General Source')}:</span>
                         </div>
                         <p className="text-stone-300 leading-relaxed bg-stone-950/60 p-2.5 rounded-xl border border-stone-800/80">
-                          {item.scientificSource}
+                          {getLocalizedHalalScientificSource(item, language)}
                         </p>
                       </div>
 
@@ -423,10 +428,10 @@ export const Phase6HalalChecker: React.FC = () => {
                       <div className="space-y-1 text-xs">
                         <div className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
                           <BookOpen className="w-3.5 h-3.5" />
-                          <span>Islamic Dietary Ruling:</span>
+                          <span>{t('Islamic Dietary Ruling')}:</span>
                         </div>
                         <p className="text-stone-200 leading-relaxed bg-stone-950/40 p-2.5 rounded-xl border border-stone-800/60">
-                          {item.islamicRuling}
+                          {getLocalizedHalalIslamicRuling(item, language)}
                         </p>
                       </div>
 

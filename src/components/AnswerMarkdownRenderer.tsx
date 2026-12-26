@@ -40,14 +40,14 @@ const MarkdownImage: React.FC<MarkdownImageProps> = ({ src, alt, isCorrect }) =>
   return (
     <div
       className={`relative w-full rounded-xl overflow-hidden border ${
-        isCorrect ? 'border-emerald-500/40 bg-stone-950/80' : 'border-rose-500/40 bg-stone-950/80'
+        isCorrect ? 'border-emerald-500/40 bg-slate-950' : 'border-rose-500/40 bg-slate-950'
       }`}
     >
       <img
         src={src}
         alt={alt}
         onError={() => setHasError(true)}
-        className="w-full h-auto max-h-60 object-contain mx-auto transition-transform duration-200 hover:scale-[1.02]"
+        className="block h-auto w-full object-contain mx-auto"
         loading="lazy"
       />
       <div

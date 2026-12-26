@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { ApiError, apiPost } from '../utils/api.ts';
 import {
@@ -101,8 +102,33 @@ interface WirasatApiResult {
   radd_applied: boolean;
 }
 
+const parseNonNegativeAmount = (raw: string): number => {
+  const cleaned = raw.replace(/,/g, '').trim();
+  if (!cleaned || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(cleaned)) return 0;
+  const value = Number(cleaned);
+  return Number.isFinite(value) && value >= 0 ? value : 0;
+};
+
+const parseNonNegativeInteger = (raw: string, max?: number): number => {
+  const cleaned = raw.trim();
+  if (!/^\d+$/.test(cleaned)) return 0;
+  const value = Number.parseInt(cleaned, 10);
+  if (!Number.isSafeInteger(value) || value < 0) return 0;
+  return max === undefined ? value : Math.min(value, max);
+};
+
+const getLocalizedHeirName = (heirId: string, relationEnglish: string, language: 'en' | 'ur' | 'roman'): string => {
+  const names: Record<'en' | 'ur' | 'roman', Record<string, string>> = {
+    en: { wife: 'Wife', wives: 'Wives', husband: 'Husband', mother: 'Mother', father: 'Father', sons: 'Sons', daughters: 'Daughters' },
+    ur: { wife: 'بیوی', wives: 'بیویاں', husband: 'شوہر', mother: 'والدہ', father: 'والد', sons: 'بیٹے', daughters: 'بیٹیاں' },
+    roman: { wife: 'Biwi', wives: 'Biwiyaan', husband: 'Shohar', mother: 'Walida', father: 'Walid', sons: 'Betay', daughters: 'Betiyan' },
+  };
+  return names[language][heirId] || relationEnglish;
+};
+
 export const Phase8InheritanceCalculator: React.FC = () => {
   const { logout } = useAuth();
+  const { t, isRTL, language } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState<'form' | 'ai'>('form');
   const [currency, setCurrency] = useState('PKR');
 
@@ -201,7 +227,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
       wirasatPayload.net_estate < 0 ||
       heirCounts.some((count) => !Number.isInteger(count) || count < 0)
     ) {
-      setWirasatError('Enter a valid net estate and non-negative whole-number heir counts.');
+      setWirasatError(t('Enter a valid net estate and non-negative whole-number heir counts.'));
       return;
     }
 
@@ -350,7 +376,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6">
       {/* Top Hero Banner */}
       <div className="bg-gradient-to-r from-stone-900 via-stone-900 to-amber-950/40 border border-stone-800 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 -mr-12 -mt-12 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -358,10 +384,10 @@ export const Phase8InheritanceCalculator: React.FC = () => {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold tracking-wide">
               <Scale className="w-3.5 h-3.5" />
-              <span>Phase 8 • Wirasat & Taraka (علم الفرائض)</span>
+              <span>{t('Phase 8 • Wirasat & Taraka')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Islamic Inheritance Calculator
+              {t('Islamic Inheritance Calculator')}
             </h1>
             <p className="text-stone-300 text-sm leading-relaxed">
               Step-by-step Shariah estate calculation strictly adhering to the Holy Quran (Surah An-Nisa 4:11–12) and authentic Sunnah.
@@ -383,7 +409,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
               }`}
             >
               <Calculator className="w-4 h-4" />
-              <span>Interactive Form</span>
+              <span>{t('Interactive Form')}</span>
             </button>
             <button
               onClick={() => setActiveSubTab('ai')}
@@ -394,7 +420,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
               }`}
             >
               <Sparkles className="w-4 h-4" />
-              <span>AI Inheritance Assistant</span>
+              <span>{t('AI Inheritance Assistant')}</span>
             </button>
           </div>
         </div>
@@ -409,7 +435,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
                   <BookOpen className="w-3.5 h-3.5" />
-                  Quick Scenario Presets
+                  {t('Quick Scenario Presets')}
                 </span>
                 <span className="text-[11px] text-stone-500">Tap to load</span>
               </div>
@@ -437,7 +463,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
               <div className="flex items-center justify-between pb-3 border-b border-stone-800">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <DollarSign className="w-4 h-4 text-amber-400" />
-                  Estate &amp; Initial Deductions (ترکہ و واجبات)
+                  {t('Estate & Initial Deductions')}
                 </h3>
                 <select
                   value={currency}
@@ -458,16 +484,17 @@ export const Phase8InheritanceCalculator: React.FC = () => {
               {/* Total Estate */}
               <div>
                 <label className="block text-xs font-medium text-stone-300 mb-1">
-                  Total Gross Estate (Cash + Property + Gold + Business Assets)
+                  {t('Total Gross Estate')}
                 </label>
                 <div className="relative">
                   <input
-                    type="number"
-                    min="0"
-                    step="5000"
+                    type="text"
+                    inputMode="decimal"
                     value={totalEstate}
-                    onChange={(e) => setTotalEstate(Number(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2.5 bg-stone-950 border border-stone-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
+                    onChange={(e) => setTotalEstate(parseNonNegativeAmount(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full pl-3 pr-16 py-2.5 bg-stone-950 border border-stone-700 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <span className="absolute right-3 top-2.5 text-xs text-stone-500 font-bold">
                     {currency}
@@ -483,11 +510,13 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                 </div>
                 <div className="relative">
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={funeralExpenses}
-                    onChange={(e) => setFuneralExpenses(Number(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
+                    onChange={(e) => setFuneralExpenses(parseNonNegativeAmount(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <span className="absolute right-3 top-2 text-xs text-stone-500">{currency}</span>
                 </div>
@@ -501,11 +530,13 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                 </div>
                 <div className="relative">
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={debtAmount}
-                    onChange={(e) => setDebtAmount(Number(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
+                    onChange={(e) => setDebtAmount(parseNonNegativeAmount(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <span className="absolute right-3 top-2 text-xs text-stone-500">{currency}</span>
                 </div>
@@ -519,11 +550,13 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                 </div>
                 <div className="relative">
                   <input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={wasiyyatAmount}
-                    onChange={(e) => setWasiyyatAmount(Number(e.target.value))}
-                    className="w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
+                    onChange={(e) => setWasiyyatAmount(parseNonNegativeAmount(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full pl-3 pr-16 py-2 bg-stone-950 border border-stone-800 rounded-xl text-white text-sm focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <span className="absolute right-3 top-2 text-xs text-stone-500">{currency}</span>
                 </div>
@@ -655,16 +688,17 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                       -
                     </button>
                     <input
-                      type="number"
-                      min="0"
-                      max="15"
+                      type="text"
+                      inputMode="numeric"
                       value={sonsCount}
-                      onChange={(e) => setSonsCount(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
+                      onChange={(e) => setSonsCount(parseNonNegativeInteger(e.target.value, 15))}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      dir="ltr"
+                      className="amount-input w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
                     />
                     <button
                       type="button"
-                      onClick={() => setSonsCount((c) => c + 1)}
+                      onClick={() => setSonsCount((c) => Math.min(15, c + 1))}
                       className="w-8 h-8 rounded-lg bg-stone-800 hover:bg-stone-700 text-white font-bold text-sm"
                     >
                       +
@@ -685,16 +719,17 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                       -
                     </button>
                     <input
-                      type="number"
-                      min="0"
-                      max="15"
+                      type="text"
+                      inputMode="numeric"
                       value={daughtersCount}
-                      onChange={(e) => setDaughtersCount(Math.max(0, parseInt(e.target.value) || 0))}
-                      className="w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
+                      onChange={(e) => setDaughtersCount(parseNonNegativeInteger(e.target.value, 15))}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      dir="ltr"
+                      className="amount-input w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
                     />
                     <button
                       type="button"
-                      onClick={() => setDaughtersCount((c) => c + 1)}
+                      onClick={() => setDaughtersCount((c) => Math.min(15, c + 1))}
                       className="w-8 h-8 rounded-lg bg-stone-800 hover:bg-stone-700 text-white font-bold text-sm"
                     >
                       +
@@ -746,12 +781,13 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                     Full Brothers (أخ شقيق)
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputMode="numeric"
                     value={fullBrothersCount}
-                    onChange={(e) => setFullBrothersCount(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                    className="w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
+                    onChange={(e) => setFullBrothersCount(parseNonNegativeInteger(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
                   />
                 </div>
                 <div>
@@ -759,12 +795,13 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                     Full Sisters (أخت شقيقة)
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputMode="numeric"
                     value={fullSistersCount}
-                    onChange={(e) => setFullSistersCount(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                    className="w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
+                    onChange={(e) => setFullSistersCount(parseNonNegativeInteger(e.target.value))}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    dir="ltr"
+                    className="amount-input w-full text-center py-1.5 bg-stone-950 border border-stone-800 rounded-lg text-white font-bold text-sm"
                   />
                 </div>
               </div>
@@ -871,12 +908,12 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-stone-950/60 text-stone-400 border-b border-stone-800 font-semibold">
                       <tr>
-                        <th className="py-3 px-4">Heir group</th>
-                        <th className="py-3 px-3">Count</th>
-                        <th className="py-3 px-3">Share fraction</th>
-                        <th className="py-3 px-3">Share %</th>
-                        <th className="py-3 px-4 text-right">Per person</th>
-                        <th className="py-3 px-4 text-right">Total amount</th>
+                        <th className="py-3 px-4">{t('Heir group')}</th>
+                        <th className="py-3 px-3">{t('Count')}</th>
+                        <th className="py-3 px-3">{t('Share fraction')}</th>
+                        <th className="py-3 px-3">{t('Share %')}</th>
+                        <th className="py-3 px-4 text-right">{t('Per person')}</th>
+                        <th className="py-3 px-4 text-right">{t('Total amount')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-800/60">
@@ -884,7 +921,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                         <tr key={heir.heir_group} className="hover:bg-stone-800/30 transition-colors">
                           <td className="py-3.5 px-4">
                             <div className="font-semibold text-white">{heir.heir_group}</div>
-                            <div className="text-[11px] text-stone-400">{heir.share_type}</div>
+                            <div className="text-[11px] text-stone-400">{t(heir.share_type)}</div>
                           </td>
                           <td className="py-3.5 px-3 text-stone-300">{heir.count}</td>
                           <td className="py-3.5 px-3 font-mono text-amber-300">{heir.share_fraction}</td>
@@ -900,7 +937,7 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                     </tbody>
                     <tfoot className="bg-stone-950/80 border-t border-stone-700 font-bold text-stone-200">
                       <tr>
-                        <td colSpan={3} className="py-3 px-4">Total distributed</td>
+                        <td colSpan={3} className="py-3 px-4">{t('Total distributed')}</td>
                         <td className="py-3 px-3 font-mono text-emerald-400">
                           {wirasatResult.net_estate > 0
                             ? `${(wirasatResult.total_distributed / wirasatResult.net_estate * 100).toFixed(2)}%`
@@ -928,20 +965,19 @@ export const Phase8InheritanceCalculator: React.FC = () => {
                   <table className="w-full text-left text-xs">
                     <thead className="bg-stone-950/60 text-stone-400 border-b border-stone-800 font-semibold">
                       <tr>
-                        <th className="py-3 px-4">Heir (وارث)</th>
-                        <th className="py-3 px-3">Class</th>
-                        <th className="py-3 px-3">Share Fraction</th>
-                        <th className="py-3 px-3">Share %</th>
-                        <th className="py-3 px-4 text-right">Per Person</th>
-                        <th className="py-3 px-4 text-right">Total Amount</th>
+                        <th className="py-3 px-4">{t('Heir (Waris)')}</th>
+                        <th className="py-3 px-3">{t('Class')}</th>
+                        <th className="py-3 px-3">{t('Share fraction')}</th>
+                        <th className="py-3 px-3">{t('Share %')}</th>
+                        <th className="py-3 px-4 text-right">{t('Per person')}</th>
+                        <th className="py-3 px-4 text-right">{t('Total amount')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-800/60">
                       {calculation.heirs.map((heir) => (
                         <tr key={heir.id} className="hover:bg-stone-800/30 transition-colors">
                           <td className="py-3.5 px-4">
-                            <div className="font-semibold text-white">{heir.relationEnglish}</div>
-                            <div className="text-[11px] text-stone-400 font-urdu">{heir.relationUrdu}</div>
+                            <div className="font-semibold text-white">{language === 'ur' ? heir.relationUrdu : language === 'roman' ? (heir.relationRoman || heir.relationEnglish) : heir.relationEnglish}</div>
                           </td>
                           <td className="py-3.5 px-3">
                             <span

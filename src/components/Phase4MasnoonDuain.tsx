@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { MASNOON_DUAS, MasnoonDua, NAMAZ_E_JANAZA_STEPS } from '../data/masnoonDuain.ts';
+import { MASNOON_DUAS, MasnoonDua, NAMAZ_E_JANAZA_STEPS, getLocalizedDuaTitle, getLocalizedDuaTranslation, getLocalizedDuaOccasion } from '../data/masnoonDuain.ts';
+import { NamazPostureGuide } from './NamazPostureGuide.tsx';
 import { useQuran } from '../context/QuranContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
 import {
@@ -20,12 +21,14 @@ import {
   UserCheck,
   Baby,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
+  ShieldCheck
 } from 'lucide-react';
 
 export const Phase4MasnoonDuain: React.FC = () => {
   const { favoriteDuas, toggleFavoriteDua, isDuaFavorite, favoritesLoading, favoritesError } = useQuran();
-  const { t } = useLanguage();
+  const { t, isRTL, language } = useLanguage();
+  const [activePhaseTab, setActivePhaseTab] = useState<'duas' | 'postures' | 'janaza'>('duas');
 
   const [selectedCategory, setSelectedCategory] = useState<
     'all' | 'janaza' | 'namaz' | 'after_namaz' | 'morning_evening' | 'sleep_wake' | 'daily' | 'quranic' | 'favorites'
@@ -70,9 +73,11 @@ export const Phase4MasnoonDuain: React.FC = () => {
     return (
       dua.title.toLowerCase().includes(q) ||
       dua.urduTitle.includes(q) ||
+      (dua.romanTitle || '').toLowerCase().includes(q) ||
       dua.arabicText.includes(q) ||
       dua.englishTranslation.toLowerCase().includes(q) ||
       dua.urduTranslation.includes(q) ||
+      (dua.romanTranslation || '').toLowerCase().includes(q) ||
       dua.reference.toLowerCase().includes(q)
     );
   });
@@ -225,17 +230,17 @@ export const Phase4MasnoonDuain: React.FC = () => {
   const activeJanazaDua = getJanazaDuaForStep(activeJanazaStep, janazaDeceasedType);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-5xl mx-auto space-y-6">
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-teal-950/60 via-stone-900 to-amber-950/60 border border-teal-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-semibold mb-2 border border-teal-500/30">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Phase 4 — Masnoon Duain & Namaz-e-Janaza Module</span>
+              <span>{t('Phase 4 — Masnoon Duain & Namaz-e-Janaza Module')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Authentic Masnoon Duas & Namaz-e-Janaza Guide
+              {t('Authentic Masnoon Duas & Namaz-e-Janaza Guide')}
             </h1>
             <p className="text-sm text-stone-300 mt-1 max-w-2xl font-urdu leading-relaxed">
               نمازِ جنازہ کا مکمل مسنون طریقہ (4 تکبیریں، بغیر رکوع و سجدہ)، بالغ و نابالغ کے لیے الگ مسنون دعائیں، اور روزمرہ کے مستند اذکار مع اعراب و حوالہ جات۔
@@ -244,29 +249,73 @@ export const Phase4MasnoonDuain: React.FC = () => {
 
           <div className="flex flex-wrap md:flex-col gap-2 w-full md:w-auto">
             <button
-              onClick={() => setSelectedCategory('janaza')}
+              onClick={() => setActivePhaseTab('janaza')}
               className="bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-200 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5"
             >
-              <span> funeral Namaz-e-Janaza Guide</span>
+              <span>{t('Namaz-e-Janaza Guide')}</span>
             </button>
             <div className="bg-stone-950/80 border border-stone-800 rounded-xl p-2.5 text-xs">
-              <span className="text-stone-400 block mb-0.5">Bookmarked:</span>
+              <span className="text-stone-400 block mb-0.5">{t('Bookmarked')}:</span>
               <div className="font-extrabold text-base text-emerald-400">
-                {favoritesLoading || favoritesError ? '—' : `${favoriteDuas.length} Saved`}
+                {favoritesLoading || favoritesError ? '—' : `${favoriteDuas.length} ${t('Saved')}`}
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Search & Category Filter Toolbar */}
-      <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
+      {/* Phase 4 internal navigation */}
+      <nav className="sticky top-2 z-20 rounded-2xl border border-stone-800 bg-stone-950/95 p-2 shadow-xl backdrop-blur-md" aria-label={t('Phase 4 sections')}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => setActivePhaseTab('duas')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activePhaseTab === 'duas'
+                ? 'bg-emerald-600 text-white shadow-md'
+                : 'border border-stone-800 bg-stone-900 text-stone-300 hover:text-white'
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            {t('Masnoon Duain')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePhaseTab('postures')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activePhaseTab === 'postures'
+                ? 'bg-amber-500 text-stone-950 shadow-md'
+                : 'border border-amber-500/30 bg-amber-950/30 text-amber-200 hover:border-amber-400/60'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            {t('Namaz ka Tariqa (Correct vs Wrong)')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePhaseTab('janaza')}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activePhaseTab === 'janaza'
+                ? 'bg-amber-600 text-stone-950 shadow-md'
+                : 'border border-stone-800 bg-stone-900 text-stone-300 hover:text-white'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            {t('Namaz-e-Janaza')}
+          </button>
+        </div>
+      </nav>
+
+      {activePhaseTab === 'postures' && <NamazPostureGuide />}
+
+      {activePhaseTab === 'duas' && (
+        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-4">
         {/* Search Bar */}
         <div className="relative">
           <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-3" />
           <input
             type="text"
-            placeholder="Search duas by title, meaning, Urdu, Arabic or Hadith reference..."
+            placeholder={t('Search duas by title, meaning, Urdu, Arabic or Hadith reference...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs sm:text-sm focus:outline-none focus:border-emerald-500"
@@ -278,32 +327,38 @@ export const Phase4MasnoonDuain: React.FC = () => {
           {categories.map((cat) => (
             <button
               key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
+              onClick={() => {
+                if (cat.id === 'janaza') {
+                  setActivePhaseTab('janaza');
+                } else {
+                  setSelectedCategory(cat.id);
+                }
+              }}
               className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                 selectedCategory === cat.id
                   ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40'
                   : 'bg-stone-950 text-stone-400 hover:text-stone-200 border border-stone-800'
               }`}
             >
-              <div>{cat.label}</div>
-              <div className="text-[10px] font-urdu font-normal opacity-85 -mt-0.5">{cat.urdu}</div>
+              <div>{t(cat.label)}</div>
             </button>
           ))}
         </div>
       </div>
+      )}
 
-      {/* Interactive Namaz-e-Janaza Section (Shown when Janaza category selected or can be toggled) */}
-      {(selectedCategory === 'janaza' || selectedCategory === 'all') && (
+      {/* Interactive Namaz-e-Janaza Section */}
+      {activePhaseTab === 'janaza' && (
         <div className="bg-gradient-to-b from-stone-900 via-stone-900/95 to-stone-950 border-2 border-amber-500/40 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           {/* Header & Strict Sunnah Rules Banner */}
           <div className="space-y-3 border-b border-stone-800 pb-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold inline-flex items-center space-x-1 mb-2">
-                  <span>Authentic Sunnah Funeral Method</span>
+                  <span>{t('Authentic Sunnah Funeral Method')}</span>
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-amber-100 flex items-center space-x-2">
-                  <span>طریقہ نمازِ جنازہ — Namaz-e-Janaza Step-by-Step</span>
+                  <span>{t('Namaz-e-Janaza Step-by-Step')}</span>
                 </h2>
               </div>
               <div className="text-right font-urdu text-sm text-stone-400">
@@ -316,10 +371,10 @@ export const Phase4MasnoonDuain: React.FC = () => {
               <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <div className="font-bold text-amber-300">
-                  ⚠️ STRICT SUNNAH RULE: 4 Takbeers • NO Ruku • NO Sujood
+                  {t('STRICT SUNNAH RULE: 4 Takbeers • NO Ruku • NO Sujood')}
                 </div>
                 <p className="leading-relaxed text-amber-100/90 font-sans">
-                  Namaz-e-Janaza consists strictly of <strong className="text-amber-300">4 Takbeers</strong> performed entirely in the standing posture (<strong className="text-amber-300">Qiyam</strong>). There is <strong className="underline text-amber-200">NO RUKU (رکوع)</strong> and <strong className="underline text-amber-200">NO SUJOOD (سجدہ)</strong> in the funeral prayer.
+                  {t('Namaz-e-Janaza consists of 4 Takbeers with no Ruku and no Sujood.')}
                 </p>
                 <p className="font-urdu text-stone-300 text-xs pt-1">
                   اہم اصول: نمازِ جنازہ میں صرف 4 تکبیریں ہوتی ہیں، اس میں کوئی رکوع اور کوئی سجدہ نہیں ہوتا۔
@@ -355,10 +410,10 @@ export const Phase4MasnoonDuain: React.FC = () => {
                     {isActive && <CheckCircle className="w-3.5 h-3.5 text-amber-400" />}
                   </div>
                   <div className="font-bold text-xs truncate text-stone-100">
-                    {step.takbeer === 1 && '1st: Sana'}
-                    {step.takbeer === 2 && '2nd: Durood'}
-                    {step.takbeer === 3 && '3rd: Mayyit Dua'}
-                    {step.takbeer === 4 && '4th: Salam'}
+                    {step.takbeer === 1 && t('1st: Sana')}
+                    {step.takbeer === 2 && t('2nd: Durood')}
+                    {step.takbeer === 3 && t('3rd: Mayyit Dua')}
+                    {step.takbeer === 4 && t('4th: Salam')}
                   </div>
                   <div className="font-urdu text-[11px] text-amber-300/80 truncate mt-0.5">
                     {step.urduTitle}
@@ -374,11 +429,11 @@ export const Phase4MasnoonDuain: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <Users className="w-4 h-4 text-emerald-400" />
                 <span className="text-xs sm:text-sm font-bold text-stone-200">
-                  Select Deceased Category (میت کی قسم کا انتخاب):
+                  {t('Select Deceased Category')}
                 </span>
               </div>
               <span className="text-[11px] text-stone-400">
-                (Different specific Duas apply in 3rd Takbeer)
+                {t('Different specific Duas apply in 3rd Takbeer')}
               </span>
             </div>
 
@@ -396,7 +451,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
               >
                 <UserCheck className={`w-5 h-5 shrink-0 ${janazaDeceasedType === 'adult' ? 'text-emerald-400' : 'text-stone-500'}`} />
                 <div>
-                  <div className="font-bold text-xs">Adult (Baligh)</div>
+                  <div className="font-bold text-xs">{t('Adult (Baligh)')}</div>
                   <div className="font-urdu text-[11px] text-stone-300">بالغ (مرد یا عورت)</div>
                 </div>
               </button>
@@ -414,7 +469,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
               >
                 <Baby className={`w-5 h-5 shrink-0 ${janazaDeceasedType === 'boy' ? 'text-emerald-400' : 'text-stone-500'}`} />
                 <div>
-                  <div className="font-bold text-xs">Minor Boy (Na-baligh Larka)</div>
+                  <div className="font-bold text-xs">{t('Minor Boy (Na-baligh Larka)')}</div>
                   <div className="font-urdu text-[11px] text-stone-300">نابالغ لڑکا</div>
                 </div>
               </button>
@@ -432,7 +487,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
               >
                 <Baby className={`w-5 h-5 shrink-0 ${janazaDeceasedType === 'girl' ? 'text-pink-400' : 'text-stone-500'}`} />
                 <div>
-                  <div className="font-bold text-xs">Minor Girl (Na-baligh Larki)</div>
+                  <div className="font-bold text-xs">{t('Minor Girl (Na-baligh Larki)')}</div>
                   <div className="font-urdu text-[11px] text-stone-300">نابالغ لڑکی</div>
                 </div>
               </button>
@@ -447,17 +502,17 @@ export const Phase4MasnoonDuain: React.FC = () => {
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40">
-                      Step {activeJanazaStep} of 4 Takbeers
+                      {t('Step')} {activeJanazaStep} {t('of')} 4 {t('Takbeers')}
                     </span>
                     <h3 className="text-lg font-bold text-white">
-                      {activeJanazaDua.title}
+                      {getLocalizedDuaTitle(activeJanazaDua, language)}
                     </h3>
                   </div>
                   <div className="font-urdu text-sm text-amber-300 mt-1">
                     {activeJanazaDua.urduTitle}
                   </div>
                   <p className="text-xs text-stone-300 mt-1.5 leading-relaxed bg-stone-900/70 p-2.5 rounded-xl border border-stone-800">
-                    <strong className="text-amber-200">Required Action:</strong> {NAMAZ_E_JANAZA_STEPS[activeJanazaStep - 1]?.action}
+                    <strong className="text-amber-200">{t('Required Action')}:</strong> {NAMAZ_E_JANAZA_STEPS[activeJanazaStep - 1]?.action}
                   </p>
                 </div>
 
@@ -470,7 +525,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                         ? 'bg-amber-500 text-stone-950 border-amber-400 animate-pulse'
                         : 'bg-stone-900 text-stone-300 hover:text-white border-stone-700'
                     }`}
-                    title="Audio Recitation"
+                    title={t('Audio Recitation')}
                   >
                     {activeSpeechId === activeJanazaDua.id ? (
                       <VolumeX className="w-4 h-4" />
@@ -483,7 +538,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                   <button
                     onClick={() => copyToClipboard(activeJanazaDua)}
                     className="p-2.5 rounded-xl bg-stone-900 text-stone-300 hover:text-white border border-stone-700 transition-all"
-                    title="Copy Text"
+                    title={t('Copy Text')}
                   >
                     <Copy className="w-4 h-4" />
                   </button>
@@ -498,7 +553,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                         ? 'bg-rose-950/60 text-rose-400 border-rose-500/40'
                         : 'bg-stone-900 text-stone-400 hover:text-stone-200 border-stone-700'
                     }`}
-                    title="Save to Favorites"
+                    title={t('Save to Favorites')}
                   >
                     <Heart
                       className={`w-4 h-4 ${
@@ -521,13 +576,13 @@ export const Phase4MasnoonDuain: React.FC = () => {
                 </div>
                 <button
                   onClick={() => toggleSpeech(activeJanazaDua)}
-                  aria-label="Listen to Arabic recitation"
+                  aria-label={t('Listen to Arabic recitation')}
                   className={`absolute top-3.5 right-3.5 p-2.5 rounded-xl border transition-all shadow-md ${
                     activeSpeechId === activeJanazaDua.id
                       ? 'bg-amber-500 text-stone-950 border-amber-400 ring-2 ring-amber-400 animate-pulse'
                       : 'bg-stone-800/90 hover:bg-stone-750 text-amber-300 border-stone-700 hover:text-amber-200'
                   }`}
-                  title={activeSpeechId === activeJanazaDua.id ? 'Stop audio' : 'Listen to Arabic pronunciation'}
+                  title={activeSpeechId === activeJanazaDua.id ? t('Stop audio') : t('Listen to Arabic pronunciation')}
                 >
                   {activeSpeechId === activeJanazaDua.id ? (
                     <VolumeX className="w-4 h-4" />
@@ -547,20 +602,20 @@ export const Phase4MasnoonDuain: React.FC = () => {
                 {/* Urdu */}
                 <div className="space-y-1">
                   <span className="text-[11px] font-semibold text-emerald-400 block uppercase">
-                    Urdu اردو ترجمہ:
+                    {t('Urdu Translation')}:
                   </span>
                   <p className="font-urdu text-stone-200 leading-relaxed text-sm">
-                    {activeJanazaDua.urduTranslation}
+                    {language === 'roman' ? getLocalizedDuaTranslation(activeJanazaDua, 'roman') : language === 'en' ? activeJanazaDua.englishTranslation : activeJanazaDua.urduTranslation}
                   </p>
                 </div>
 
                 {/* English */}
                 <div className="space-y-1">
                   <span className="text-[11px] font-semibold text-stone-400 block uppercase">
-                    English Translation:
+                    {t('English Translation')}:
                   </span>
                   <p className="text-stone-300 leading-relaxed">
-                    "{activeJanazaDua.englishTranslation}"
+                    "{getLocalizedDuaTranslation(activeJanazaDua, language)}"
                   </p>
                 </div>
               </div>
@@ -568,7 +623,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
               {/* Reference & Prev/Next Nav Controls */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-stone-800 text-xs">
                 <div className="text-stone-400">
-                  <span className="font-semibold text-amber-300">Authentic Reference:</span>{' '}
+                  <span className="font-semibold text-amber-300">{t('Authentic Reference')}:</span>{' '}
                   {activeJanazaDua.reference}
                 </div>
 
@@ -579,7 +634,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                     className="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-40 disabled:cursor-not-allowed border border-stone-700 text-stone-200 flex items-center space-x-1"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Previous</span>
+                    <span>{t('Previous')}</span>
                   </button>
 
                   <button
@@ -587,7 +642,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                     onClick={() => setActiveJanazaStep((prev) => Math.min(4, prev + 1))}
                     className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold flex items-center space-x-1"
                   >
-                    <span>Next Takbeer</span>
+                    <span>{t('Next Takbeer')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -598,6 +653,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
       )}
 
       {/* Duas List */}
+      {activePhaseTab === 'duas' && (
       <div className="space-y-5">
         {favoritesError ? (
           <p role="alert" className="rounded-2xl border border-rose-900/60 bg-rose-950/30 p-6 text-center text-sm text-rose-200">
@@ -635,12 +691,12 @@ export const Phase4MasnoonDuain: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-800 pb-3">
                   <div>
                     <div className="flex items-center space-x-2">
-                      <h3 className="text-base sm:text-lg font-bold text-white">{dua.title}</h3>
+                      <h3 className="text-base sm:text-lg font-bold text-white">{getLocalizedDuaTitle(dua, language)}</h3>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-300 font-semibold">
                         {dua.targetCount}x
                       </span>
                     </div>
-                    <div className="font-urdu text-sm text-emerald-400 mt-0.5">{dua.urduTitle}</div>
+                    <div className={language === 'en' ? 'text-sm text-emerald-400 mt-0.5' : 'font-urdu text-sm text-emerald-400 mt-0.5'}>{language === 'ur' ? dua.urduTitle : getLocalizedDuaTitle(dua, language)}</div>
                   </div>
 
                   <div className="flex items-center space-x-2 self-end sm:self-auto">
@@ -652,7 +708,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                           ? 'bg-emerald-600 text-white border-emerald-400 animate-pulse'
                           : 'bg-stone-950 text-stone-400 hover:text-white border-stone-800'
                       }`}
-                      title="Audio Pronunciation"
+                      title={t('Audio Pronunciation')}
                     >
                       {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
@@ -661,7 +717,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                     <button
                       onClick={() => copyToClipboard(dua)}
                       className="p-2 rounded-xl bg-stone-950 text-stone-400 hover:text-white border border-stone-800 transition-all"
-                      title="Copy Dua & Translation"
+                      title={t('Copy Dua & Translation')}
                     >
                       <Copy className="w-4 h-4" />
                     </button>
@@ -676,7 +732,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                           ? 'bg-rose-950/60 text-rose-400 border-rose-500/40'
                           : 'bg-stone-950 text-stone-400 hover:text-stone-200 border-stone-800'
                       }`}
-                      title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                      title={isFav ? t('Remove from favorites') : t('Add to favorites')}
                     >
                       <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                     </button>
@@ -693,13 +749,13 @@ export const Phase4MasnoonDuain: React.FC = () => {
                   </div>
                   <button
                     onClick={() => toggleSpeech(dua)}
-                    aria-label={`Listen to ${dua.title} Arabic recitation`}
+                    aria-label={`${t('Listen to')} ${getLocalizedDuaTitle(dua, language)} ${t('Arabic recitation')}`}
                     className={`absolute top-3.5 right-3.5 p-2.5 rounded-xl border transition-all shadow-md ${
                       isSpeaking
                         ? 'bg-emerald-500 text-stone-950 border-emerald-400 ring-2 ring-emerald-400 animate-pulse'
                         : 'bg-stone-900/90 hover:bg-stone-850 text-emerald-400 hover:text-emerald-300 border-emerald-500/30'
                     }`}
-                    title={isSpeaking ? 'Stop audio' : 'Listen to Arabic pronunciation'}
+                    title={isSpeaking ? t('Stop audio') : t('Listen to Arabic pronunciation')}
                   >
                     {isSpeaking ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                   </button>
@@ -715,20 +771,20 @@ export const Phase4MasnoonDuain: React.FC = () => {
                   {/* Urdu Translation */}
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-emerald-400 block uppercase">
-                      Urdu اردو ترجمہ:
+                      {t('Urdu Translation')}:
                     </span>
                     <p className="font-urdu text-stone-200 leading-relaxed text-sm">
-                      {dua.urduTranslation}
+                      {language === 'roman' ? getLocalizedDuaTranslation(dua, 'roman') : language === 'ur' ? dua.urduTranslation : dua.urduTranslation}
                     </p>
                   </div>
 
                   {/* English Translation */}
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-stone-400 block uppercase">
-                      English Translation:
+                      {t('English Translation')}:
                     </span>
                     <p className="text-stone-300 leading-relaxed">
-                      "{dua.englishTranslation}"
+                      "{getLocalizedDuaTranslation(dua, language)}"
                     </p>
                   </div>
                 </div>
@@ -737,7 +793,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-stone-800 text-xs">
                   {/* Reference */}
                   <div className="text-stone-400">
-                    <span className="font-semibold text-stone-300">Reference:</span> {dua.reference}
+                    <span className="font-semibold text-stone-300">{t('Reference')}:</span> {dua.reference}
                   </div>
 
                   {/* Digital Tasbeeh Counter */}
@@ -752,16 +808,16 @@ export const Phase4MasnoonDuain: React.FC = () => {
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                       <span>
-                        Count: {count} / {dua.targetCount}
+                        {t('Count')}: {count} / {dua.targetCount}
                       </span>
-                      {isTargetReached && <span>✓ Done</span>}
+                      {isTargetReached && <span>✓ {t('Done')}</span>}
                     </button>
 
                     {count > 0 && (
                       <button
                         onClick={() => resetCounter(dua.id)}
                         className="p-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-stone-200"
-                        title="Reset counter"
+                        title={t('Reset counter')}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -773,6 +829,7 @@ export const Phase4MasnoonDuain: React.FC = () => {
           })
         )}
       </div>
+      )}
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { QuranProvider, useQuran } from './context/QuranContext.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
 import { LanguageProvider } from './context/LanguageContext.tsx';
+import { useLanguage } from './context/LanguageContext.tsx';
 import { Header } from './components/Header.tsx';
 import AuthPage from './components/AuthPage';
 import { Phase1RecitationChecker } from './components/Phase1RecitationChecker.tsx';
@@ -21,6 +22,7 @@ import { BookOpen, Heart, Sparkles } from 'lucide-react';
 const AppContent: React.FC = () => {
   const { activeTab, setActiveTab, clientPreviewMode, updateUser } = useQuran();
   const { isAuthenticated, isAuthReady, user } = useAuth();
+  const { t, isRTL } = useLanguage();
 
   useEffect(() => {
     if (user?.name && user.email) {
@@ -37,7 +39,7 @@ const AppContent: React.FC = () => {
   if (!isAuthReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-950 text-sm text-stone-300">
-        Verifying your account...
+        {t('Verifying your account...')}
       </div>
     );
   }
@@ -47,7 +49,7 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-stone-950 text-stone-100 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
       {/* Sticky Header */}
       <Header />
 
@@ -71,19 +73,20 @@ const AppContent: React.FC = () => {
       <footer className="bg-stone-900 border-t border-stone-800/80 py-8 px-4 text-center text-xs text-stone-400 mt-12">
         <div className="max-w-4xl mx-auto space-y-3">
           <div className="flex items-center justify-center space-x-2 text-emerald-400 font-arabic text-base">
-            <span>رَبِّ زِدْنِي عِلْمًا — "My Lord, increase me in knowledge." (Surah Ta-Ha 20:114)</span>
+            <span dir="rtl" lang="ar">رَبِّ زِدْنِي عِلْمًا</span>
+            <span dir="ltr">— {t('My Lord, increase me in knowledge.')} (Surah Ta-Ha 20:114)</span>
           </div>
 
           <p className="text-stone-400 max-w-xl mx-auto leading-relaxed">
-            Quran Guidance AI is dedicated to authentic Quran memorization, recitation correction, listening, and Islamic knowledge.
+            {t('Quran Guidance AI is dedicated to authentic Quran memorization, recitation correction, listening, and Islamic knowledge.')}
           </p>
 
           <div className="flex items-center justify-center space-x-4 pt-2 text-[11px] text-stone-500">
-            <span>114 Verified Surahs</span>
+            <span>{t('114 Verified Surahs')}</span>
             <span>•</span>
-            <span>Hafs 'an 'Asim Standard</span>
+            <span dir="ltr">Hafs 'an 'Asim Standard</span>
             <span>•</span>
-            <span>Authentic Hadith References</span>
+            <span>{t('Authentic Hadith References')}</span>
           </div>
         </div>
       </footer>

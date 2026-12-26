@@ -15,7 +15,7 @@ class ZakatUshrRequest(BaseModel):
     investments: float = Field(0, ge=0, allow_inf_nan=False)
     liabilities: float = Field(0, ge=0, allow_inf_nan=False)
     nisab_standard: Literal["silver", "gold"] = "silver"
-    current_nisab_threshold: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
+    current_nisab_threshold: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     gold_rate_per_gram: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     silver_rate_per_gram: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
 

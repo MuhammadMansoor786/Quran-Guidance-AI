@@ -34,7 +34,7 @@ export const Header: React.FC = () => {
     setSelectedReciter,
   } = useQuran();
   const { logout, user: authUser, updateProfilePicture } = useAuth();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, isRTL } = useLanguage();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [tempName, setTempName] = useState(user.name);
   const [tempLevel, setTempLevel] = useState(user.level);
@@ -69,17 +69,17 @@ export const Header: React.FC = () => {
       const data = await response.json() as { profile_picture?: string | null; detail?: string };
 
       if (!response.ok) {
-        throw new Error(data.detail || `The upload failed with status ${response.status}.`);
+        throw new Error(data.detail || `${t('The request failed with status')} ${response.status}.`);
       }
       if (typeof data.profile_picture !== 'string' || !data.profile_picture) {
-        throw new Error('The server did not return the updated profile picture.');
+        throw new Error(t('The server did not return the updated profile picture.'));
       }
 
       updateProfilePicture(data.profile_picture);
-      setProfilePictureMessage('Profile photo updated.');
+      setProfilePictureMessage(t('Profile photo updated.'));
     } catch (error) {
       setProfilePictureMessage(
-        error instanceof Error ? error.message : 'Unable to update the profile photo.'
+        error instanceof Error ? error.message : t('Unable to update the profile photo.')
       );
     } finally {
       setIsUploadingPicture(false);
@@ -177,7 +177,7 @@ export const Header: React.FC = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-stone-900/90 backdrop-blur-md border-b border-stone-800">
+    <header dir={isRTL ? 'rtl' : 'ltr'} className="sticky top-0 z-40 bg-stone-900/90 backdrop-blur-md border-b border-stone-800">
       {/* Top Banner with branding and quick stats */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 sm:h-20">
@@ -214,7 +214,7 @@ export const Header: React.FC = () => {
                 }}
                 className="rounded-xl border border-emerald-700/70 bg-emerald-950/50 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-900/70"
               >
-                {clientPreviewMode ? 'Admin Console' : 'Client Preview Mode'}
+                {clientPreviewMode ? t('Admin Console') : t('Client Preview Mode')}
               </button>
             )}
             {/* Quran Guidance AI button */}
@@ -225,7 +225,7 @@ export const Header: React.FC = () => {
                   ? 'bg-emerald-600 text-white border-emerald-400 shadow-md shadow-emerald-950/40 ring-1 ring-emerald-400'
                   : 'bg-stone-800 hover:bg-stone-700/80 border-stone-700 text-emerald-400 hover:text-emerald-300'
               }`}
-              title="Quran Guidance AI"
+              title={t('Quran Guidance AI')}
             >
               <ArabicAIAvatar className="w-7 h-7" />
               <span className="font-semibold hidden sm:inline">{t('Quran Guidance AI')}</span>
@@ -234,7 +234,7 @@ export const Header: React.FC = () => {
 
             <div
               role="group"
-              aria-label="Select language"
+              aria-label={t('Select language')}
               className="flex shrink-0 items-center rounded-xl border border-emerald-800/80 bg-emerald-950/60 p-0.5"
             >
               {([
@@ -262,12 +262,12 @@ export const Header: React.FC = () => {
             <button
               onClick={handleOpenProfile}
               className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700/80 border border-stone-700 text-stone-200 transition-all text-xs sm:text-sm"
-              aria-label="User Profile and Settings"
+              aria-label={t('User Profile and Settings')}
             >
               {profilePictureUrl && !profileImageFailed ? (
                 <img
                   src={profilePictureUrl}
-                  alt={`${authUser?.name || user.name}'s profile`}
+                  alt={t('Profile Photo')}
                   onError={() => setProfileImageFailed(true)}
                   className="w-6 h-6 rounded-full object-cover"
                 />
@@ -308,11 +308,11 @@ export const Header: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                       <span>{t(item.label)}</span>
                     <span className={`text-[10px] px-1 py-0.2 rounded ${isActive ? 'bg-emerald-700/80 text-emerald-100' : 'bg-stone-800 text-stone-400'}`}>
-                      {item.phase}
+                      {t(item.phase)}
                     </span>
                   </div>
                   <span className={`text-[10px] font-urdu hidden md:block -mt-0.5 ${isActive ? 'text-emerald-100' : 'text-stone-500'}`}>
-                    {item.urdu}
+                    {language === 'ur' ? item.urdu : t(item.label)}
                   </span>
                 </div>
               </button>
@@ -332,7 +332,7 @@ export const Header: React.FC = () => {
               <button
                 onClick={() => setIsProfileOpen(false)}
                 className="text-gray-400 hover:text-white text-xl"
-                aria-label="Close modal"
+                aria-label={t('Close modal')}
               >
                 ✕
               </button>
@@ -341,12 +341,12 @@ export const Header: React.FC = () => {
             {/* Scrollable Content Area */}
             <div className="p-5 overflow-y-auto flex-1 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-stone-300 mb-1.5">Profile Photo</label>
+                <label className="block text-xs font-medium text-stone-300 mb-1.5">{t('Profile Photo')}</label>
                 <div className="flex items-center gap-3">
                   {profilePictureUrl && !profileImageFailed ? (
                     <img
                       src={profilePictureUrl}
-                      alt={`${authUser?.name || user.name}'s profile`}
+                      alt={t('Profile Photo')}
                       onError={() => setProfileImageFailed(true)}
                       className="w-14 h-14 rounded-full object-cover"
                     />
@@ -369,7 +369,7 @@ export const Header: React.FC = () => {
                       onClick={() => profilePictureInput.current?.click()}
                       className="px-3 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 disabled:opacity-50 text-sm text-stone-100"
                     >
-                      {isUploadingPicture ? 'Uploading...' : 'Change photo'}
+                      {isUploadingPicture ? t('Uploading...') : t('Change photo')}
                     </button>
                     {profilePictureMessage && (
                       <p role="status" className="mt-1 text-xs text-stone-300">
@@ -381,32 +381,33 @@ export const Header: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-stone-300 mb-1.5">Your Name</label>
+                <label className="block text-xs font-medium text-stone-300 mb-1.5">{t('Your Name')}</label>
                 <input
                   type="text"
                   value={tempName}
                   onChange={(e) => setTempName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-white text-sm focus:outline-none focus:border-emerald-500"
-                  placeholder="Enter your name"
+                  placeholder={t('Enter your name')}
+                  dir="ltr"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-stone-300 mb-1.5">Memorization Level</label>
+                <label className="block text-xs font-medium text-stone-300 mb-1.5">{t('Memorization Level')}</label>
                 <select
                   value={tempLevel}
                   onChange={(e) => setTempLevel(e.target.value as any)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-white text-sm focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="Beginner">Beginner (Starting with short Surahs)</option>
-                  <option value="Intermediate">Intermediate (Memorizing Juz 30 / Tabarak)</option>
-                  <option value="Advanced / Hafiz">Advanced / Hafiz (Revision & Full Quran)</option>
+                  <option value="Beginner">{t('Beginner (Starting with short Surahs)')}</option>
+                  <option value="Intermediate">{t('Intermediate (Memorizing Juz 30 / Tabarak)')}</option>
+                  <option value="Advanced / Hafiz">{t('Advanced / Hafiz (Revision & Full Quran)')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-stone-300 mb-1.5">Daily Memorization Goal (Ayat / Day)</label>
+                <label className="block text-xs font-medium text-stone-300 mb-1.5">{t('Daily Memorization Goal (Ayat / Day)')}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {[1, 3, 5, 10].map((num) => (
                     <button
@@ -419,14 +420,14 @@ export const Header: React.FC = () => {
                           : 'bg-stone-800 text-stone-300 border border-stone-700 hover:bg-stone-750'
                       }`}
                     >
-                      {num} {num === 1 ? 'Ayah' : 'Ayat'}
+                      {num} {num === 1 ? t('Ayah') : t('Ayat')}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-stone-300 mb-1.5">Default Authentic Reciter</label>
+                <label className="block text-xs font-medium text-stone-300 mb-1.5">{t('Default Authentic Reciter')}</label>
                 <div className="space-y-2">
                   {AUTHENTIC_RECITERS.map((r) => (
                     <div
@@ -461,14 +462,14 @@ export const Header: React.FC = () => {
                 onClick={() => setIsProfileOpen(false)}
                 className="px-4 py-2 text-gray-300 hover:bg-gray-800 rounded-lg text-sm font-medium transition-colors"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => logout()}
                 className="px-4 py-2 border border-rose-500/30 text-rose-300 hover:bg-rose-500/10 rounded-lg text-sm font-semibold transition-colors"
               >
-                Log Out
+                {t('Log Out')}
               </button>
               <button
                 type="button"
@@ -486,7 +487,7 @@ export const Header: React.FC = () => {
                 }}
                 className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm font-semibold transition-colors shadow-md shadow-emerald-950/40"
               >
-                Save Profile
+                {t('Save Profile')}
               </button>
             </div>
 

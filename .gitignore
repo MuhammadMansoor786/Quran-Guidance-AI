@@ -7,3 +7,5 @@ venv/
 .venv/
 .env
 .DS_Store
+backend/chat_history_backup.json
+backend/static/profiles/

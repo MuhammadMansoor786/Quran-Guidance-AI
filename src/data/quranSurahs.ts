@@ -12,6 +12,13 @@ export interface SurahMeta {
   juzNumber: number;
 }
 
+export type DataLanguage = 'en' | 'ur' | 'roman';
+
+export const getLocalizedSurahName = (surah: SurahMeta, language: DataLanguage): string =>
+  language === 'ur' ? surah.nameUrdu : surah.nameTransliterated;
+
+export const getLocalizedSurahMeaning = (surah: SurahMeta, language: DataLanguage): string =>
+  language === 'ur' ? surah.nameUrdu : surah.englishMeaning;
 export const SURAHS_LIST: SurahMeta[] = [
   { number: 1, nameArabic: "الفاتحة", nameTransliterated: "Al-Fatihah", nameUrdu: "الفاتحہ", englishMeaning: "The Opening", versesCount: 7, revelationType: "Meccan", revelationOrder: 5, rukusCount: 1, hasSajdah: false, juzNumber: 1 },
   { number: 2, nameArabic: "البقرة", nameTransliterated: "Al-Baqarah", nameUrdu: "البقرہ", englishMeaning: "The Cow", versesCount: 286, revelationType: "Medinan", revelationOrder: 87, rukusCount: 40, hasSajdah: false, juzNumber: 1 },

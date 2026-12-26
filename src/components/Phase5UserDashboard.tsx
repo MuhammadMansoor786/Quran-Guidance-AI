@@ -44,7 +44,7 @@ export const Phase5UserDashboard: React.FC = () => {
     setActiveTab,
   } = useQuran();
   const { user: authUser, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, isRTL } = useLanguage();
   const [activeTab, setActiveDashboardTab] = useState<'overview' | 'revision' | 'history'>('overview');
   const [savedRecitations, setSavedRecitations] = useState<SavedRecitation[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -97,10 +97,10 @@ export const Phase5UserDashboard: React.FC = () => {
   const displayName = authUser?.name || user.name;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">My Progress &amp; Saved History</h1>
-        <p className="mt-1 text-sm text-stone-400">Your saved memorization and recitation records.</p>
+        <h1 className="text-2xl font-bold text-white">{t('My Progress & Saved History')}</h1>
+        <p className="mt-1 text-sm text-stone-400">{t('Your saved memorization and recitation records.')}</p>
       </div>
 
       <div className="relative overflow-hidden rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/70 via-stone-900 to-teal-950/70 p-6 shadow-xl sm:p-8">
@@ -120,13 +120,13 @@ export const Phase5UserDashboard: React.FC = () => {
                 <Flame className="h-4 w-4 fill-amber-400" />
                 <span className="text-xl font-black">{historyLoading || historyError ? '—' : streakDays}</span>
               </div>
-              <span className="mt-0.5 block text-[11px] text-stone-400">Day Streak</span>
+              <span className="mt-0.5 block text-[11px] text-stone-400">{t('Day Streak')}</span>
             </div>
             <div className="min-w-[120px] rounded-xl border border-stone-800 bg-stone-950/80 p-3.5 text-center">
               <div className="text-xl font-black text-emerald-400">
                 {historyLoading || historyError || savedRecitations.length === 0 ? '—' : `${averageAccuracy}%`}
               </div>
-              <span className="mt-0.5 block text-[11px] text-stone-400">Average Accuracy</span>
+              <span className="mt-0.5 block text-[11px] text-stone-400">{t('Average Accuracy')}</span>
             </div>
           </div>
         </div>
@@ -134,9 +134,9 @@ export const Phase5UserDashboard: React.FC = () => {
 
       <div className="flex items-center space-x-2 border-b border-stone-800 pb-2">
         {([
-          ['overview', 'Progress & Memorization'],
-          ['revision', 'Revision Guidance'],
-          ['history', `Recitation History (${historyLoading || historyError ? '—' : savedRecitations.length})`],
+          ['overview', t('Progress & Memorization')],
+          ['revision', t('Revision Guidance')],
+          ['history', `${t('Recitation History')} (${historyLoading || historyError ? '—' : savedRecitations.length})`],
         ] as const).map(([id, label]) => (
           <button
             key={id}
@@ -158,7 +158,7 @@ export const Phase5UserDashboard: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-3 rounded-2xl border border-stone-800 bg-stone-900 p-5">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-400">
-                <span>Memorized Ayat</span>
+                <span>{t('Memorized Ayat')}</span>
                 <Target className="h-4 w-4 text-emerald-400" />
               </div>
               <div className="text-3xl font-extrabold text-white">{memorizedAyahsLoading ? '—' : memorizedEntries.length}</div>
@@ -172,12 +172,12 @@ export const Phase5UserDashboard: React.FC = () => {
                   style={{ width: `${Math.min(100, (memorizedEntries.length / 6236) * 100)}%` }}
                 />
               </div>
-              <p className="text-[11px] text-stone-500">of 6,236 Quranic ayahs</p>
+              <p className="text-[11px] text-stone-500">{t('of 6,236 Quranic ayahs')}</p>
             </div>
 
             <div className="space-y-3 rounded-2xl border border-stone-800 bg-stone-900 p-5">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-400">
-                <span>Saved Recitations</span>
+                <span>{t('Saved Recitations')}</span>
                 <Activity className="h-4 w-4 text-amber-400" />
               </div>
               <div className="text-3xl font-extrabold text-white">{historyLoading ? '—' : savedRecitations.length}</div>
@@ -190,13 +190,13 @@ export const Phase5UserDashboard: React.FC = () => {
                 onClick={() => setActiveDashboardTab('history')}
                 className="w-full rounded-lg border border-stone-700 bg-stone-800 py-1.5 text-xs font-semibold text-stone-200 hover:bg-stone-700"
               >
-                View Saved History
+                {t('View Saved History')}
               </button>
             </div>
 
             <div className="space-y-3 rounded-2xl border border-stone-800 bg-stone-900 p-5">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-400">
-                <span>Average Recitation Score</span>
+                <span>{t('Average Recitation Score')}</span>
                 <Clock className="h-4 w-4 text-sky-400" />
               </div>
               <div className="text-3xl font-extrabold text-emerald-400">
@@ -210,7 +210,7 @@ export const Phase5UserDashboard: React.FC = () => {
                 onClick={() => setActiveTab('recite')}
                 className="w-full rounded-lg bg-emerald-600/20 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-600/30"
               >
-                Start New Practice Session
+                {t('Start New Practice Session')}
               </button>
             </div>
           </div>

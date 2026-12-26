@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuran } from '../context/QuranContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { SURAHS_LIST } from '../data/quranSurahs.ts';
 import {
   fetchSurahAyat,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 
 export const Phase2AudioListening: React.FC = () => {
+  const { t, isRTL } = useLanguage();
   const {
     selectedReciter,
     setSelectedReciter,
@@ -111,7 +113,7 @@ export const Phase2AudioListening: React.FC = () => {
         .then(() => setIsPlaying(true))
         .catch((err) => {
           console.warn('Playback error:', err);
-          setAudioError('Audio playback was interrupted. Trying alternative connection...');
+          setAudioError(t('Audio playback was interrupted. Trying alternative connection...'));
         });
     }
   };
@@ -170,7 +172,7 @@ export const Phase2AudioListening: React.FC = () => {
   const currentSurah = SURAHS_LIST.find((s) => s.number === selectedSurahNumber) || SURAHS_LIST[0];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-5xl mx-auto space-y-6">
       {memorizedAyahsError && (
         <p role="alert" className="rounded-xl border border-rose-900/60 bg-rose-950/30 p-3 text-xs text-rose-200">
           {memorizedAyahsError}
@@ -182,10 +184,10 @@ export const Phase2AudioListening: React.FC = () => {
           <div>
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-semibold mb-2 border border-teal-500/30">
               <Volume2 className="w-3.5 h-3.5" />
-              <span>Phase 2 — AI Quran Recitation & Listening Companion</span>
+              <span>{t('Phase 2 — AI Quran Recitation & Listening Companion')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Listen, Repeat & Memorize (Hifz Companion)
+              {t('Listen, Repeat & Memorize (Hifz Companion)')}
             </h1>
             <p className="text-sm text-stone-300 mt-1 max-w-2xl font-urdu leading-relaxed">
               معروف قراء کرام کی تلاوت سنیں، ایک ایک آیت کو بار بار دہرائیں (3، 5، یا 10 بار) اور لفظ بہ لفظ حفظ مکمل کریں۔
@@ -193,7 +195,7 @@ export const Phase2AudioListening: React.FC = () => {
           </div>
 
           <div className="bg-stone-950/80 border border-stone-800 rounded-xl p-3 text-xs w-full md:w-auto">
-            <span className="text-stone-400 block mb-1">Current Reciter:</span>
+            <span className="text-stone-400 block mb-1">{t('Current Reciter:')}</span>
             <div className="font-bold text-white flex items-center gap-1.5">
               <Volume2 className="w-4 h-4 text-emerald-400" />
               <span>{selectedReciter.name}</span>
@@ -209,7 +211,7 @@ export const Phase2AudioListening: React.FC = () => {
           {/* Surah Dropdown */}
           <div>
             <label className="block text-xs font-medium text-stone-300 mb-1.5">
-              Select Surah ({SURAHS_LIST.length} Available)
+              {t('Select Surah')} ({SURAHS_LIST.length} {t('Available')})
             </label>
             <select
               value={selectedSurahNumber}
@@ -229,7 +231,7 @@ export const Phase2AudioListening: React.FC = () => {
           {/* Reciter Selector */}
           <div>
             <label className="block text-xs font-medium text-stone-300 mb-1.5">
-              Select Authentic Qari (Reciter)
+              {t('Select Authentic Qari (Reciter)')}
             </label>
             <div className="grid grid-cols-2 gap-2">
               {AUTHENTIC_RECITERS.map((rec) => (
@@ -258,14 +260,14 @@ export const Phase2AudioListening: React.FC = () => {
         {/* Display Toggles */}
         <div className="flex flex-wrap items-center justify-between pt-3 border-t border-stone-800 gap-2 text-xs">
           <div className="flex items-center space-x-2">
-            <span className="text-stone-400 font-semibold">Display:</span>
+            <span className="text-stone-400 font-semibold">{t('Display')}:</span>
             <button
               onClick={() => setShowUrdu(!showUrdu)}
               className={`px-2.5 py-1 rounded-lg border font-medium ${
                 showUrdu ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'bg-stone-950 border-stone-800 text-stone-400'
               }`}
             >
-              Urdu اردو
+              {t('Urdu')} اردو
             </button>
             <button
               onClick={() => setShowEnglish(!showEnglish)}
@@ -273,7 +275,7 @@ export const Phase2AudioListening: React.FC = () => {
                 showEnglish ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'bg-stone-950 border-stone-800 text-stone-400'
               }`}
             >
-              English
+              {t('English')}
             </button>
             <button
               onClick={() => setShowTransliteration(!showTransliteration)}
@@ -281,7 +283,7 @@ export const Phase2AudioListening: React.FC = () => {
                 showTransliteration ? 'bg-emerald-900/40 border-emerald-500/50 text-emerald-300' : 'bg-stone-950 border-stone-800 text-stone-400'
               }`}
             >
-              Transliteration
+              {t('Transliteration')}
             </button>
             <button
               onClick={() => setWordByWordMode(!wordByWordMode)}
@@ -289,12 +291,12 @@ export const Phase2AudioListening: React.FC = () => {
                 wordByWordMode ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-stone-950 border-stone-800 text-stone-400'
               }`}
             >
-              <Layers className="w-3 h-3" /> Word-by-Word
+              <Layers className="w-3 h-3" /> {t('Word-by-Word')}
             </button>
           </div>
 
           <div className="text-stone-400 text-xs">
-            Ayah {currentAyahIndex + 1} of {ayahsList.length}
+            {t('Ayah')} {currentAyahIndex + 1} {t('of')} {ayahsList.length}
           </div>
         </div>
       </div>
@@ -309,7 +311,7 @@ export const Phase2AudioListening: React.FC = () => {
                 {activeAyah.ayahNumberInSurah}
               </span>
               <span className="text-xs font-semibold text-stone-300">
-                Surah {currentSurah.nameTransliterated} • Verse {activeAyah.ayahNumberInSurah}
+                {t('Surah')} {currentSurah.nameTransliterated} • {t('Verse')} {activeAyah.ayahNumberInSurah}
               </span>
             </div>
 
@@ -328,8 +330,8 @@ export const Phase2AudioListening: React.FC = () => {
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>
                   {isAyahMemorized(selectedSurahNumber, activeAyah.ayahNumberInSurah)
-                    ? 'Memorized ✓'
-                    : 'Mark as Memorized'}
+                    ? t('Memorized ✓')
+                    : t('Mark as Memorized')}
                 </span>
               </button>
 
@@ -337,9 +339,9 @@ export const Phase2AudioListening: React.FC = () => {
               <button
                 onClick={() => startRecitationTarget(selectedSurahNumber, activeAyah.ayahNumberInSurah, activeAyah.ayahNumberInSurah)}
                 className="hidden sm:flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-stone-800 hover:bg-emerald-900/40 border border-stone-700 hover:border-emerald-500/40 text-xs text-stone-300 hover:text-emerald-300"
-                title="Practice reciting this ayah in Phase 1 AI Checker"
+                title={t('Practice reciting this ayah in Phase 1 AI Checker')}
               >
-                <span>Test Recitation</span>
+                <span>{t('Test Recitation')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -351,7 +353,7 @@ export const Phase2AudioListening: React.FC = () => {
             src={audioUrl}
             onEnded={handleAudioEnded}
             onError={() => {
-              setAudioError('Audio link loading or temporarily buffering. Please retry.');
+              setAudioError(t('Audio link loading or temporarily buffering. Please retry.'));
               setIsPlaying(false);
             }}
             onPlay={() => setIsPlaying(true)}
@@ -435,7 +437,7 @@ export const Phase2AudioListening: React.FC = () => {
               {/* Repeat Mode Selector */}
               <div className="flex items-center space-x-2 text-xs">
                 <Repeat className="w-4 h-4 text-emerald-400" />
-                <span className="text-stone-300 font-semibold">Repeat Ayah:</span>
+                <span className="text-stone-300 font-semibold">{t('Repeat Ayah')}:</span>
                 <div className="flex items-center space-x-1">
                   {[1, 3, 5, 10].map((count) => (
                     <button
@@ -456,7 +458,7 @@ export const Phase2AudioListening: React.FC = () => {
                 </div>
                 {repeatTarget > 1 && (
                   <span className="text-[11px] text-amber-400 font-mono ml-2">
-                    (Repetition {repeatCounter}/{repeatTarget})
+                    ({t('Repetition')} {repeatCounter}/{repeatTarget})
                   </span>
                 )}
               </div>
@@ -464,7 +466,7 @@ export const Phase2AudioListening: React.FC = () => {
               {/* Speed Selector */}
               <div className="flex items-center space-x-2 text-xs">
                 <Gauge className="w-4 h-4 text-emerald-400" />
-                <span className="text-stone-300 font-semibold">Speed:</span>
+                <span className="text-stone-300 font-semibold">{t('Speed')}:</span>
                 <div className="flex items-center space-x-1">
                   {[0.75, 1.0, 1.25].map((spd) => (
                     <button
@@ -489,7 +491,7 @@ export const Phase2AudioListening: React.FC = () => {
                 onClick={goToPrevAyah}
                 disabled={currentAyahIndex === 0}
                 className="p-3 rounded-full bg-stone-800 hover:bg-stone-700 text-stone-200 disabled:opacity-40"
-                aria-label="Previous Ayah"
+                aria-label={t('Previous Ayah')}
               >
                 <SkipBack className="w-5 h-5" />
               </button>
@@ -497,7 +499,7 @@ export const Phase2AudioListening: React.FC = () => {
               <button
                 onClick={togglePlay}
                 className="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-950/60 transition-transform active:scale-95"
-                aria-label={isPlaying ? 'Pause recitation' : 'Play recitation'}
+                aria-label={isPlaying ? t('Pause recitation') : t('Play recitation')}
               >
                 {isPlaying ? (
                   <Pause className="w-6 h-6 fill-white" />
@@ -510,7 +512,7 @@ export const Phase2AudioListening: React.FC = () => {
                 onClick={goToNextAyah}
                 disabled={currentAyahIndex === ayahsList.length - 1}
                 className="p-3 rounded-full bg-stone-800 hover:bg-stone-700 text-stone-200 disabled:opacity-40"
-                aria-label="Next Ayah"
+                aria-label={t('Next Ayah')}
               >
                 <SkipForward className="w-5 h-5" />
               </button>
@@ -524,10 +526,10 @@ export const Phase2AudioListening: React.FC = () => {
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-emerald-400" />
-            <span>Verses in Surah {currentSurah.nameTransliterated}</span>
+            <span>{t('Verses in Surah')} {currentSurah.nameTransliterated}</span>
           </h3>
           <span className="text-xs text-stone-400">
-            Click any verse to listen directly
+            {t('Click any verse to listen directly')}
           </span>
         </div>
 
@@ -554,9 +556,9 @@ export const Phase2AudioListening: React.FC = () => {
                     : 'bg-stone-950 text-stone-300 border-stone-800 hover:bg-stone-800'
                 }`}
               >
-                <span>Ayah {ayah.ayahNumberInSurah}</span>
+                <span>{t('Ayah')} {ayah.ayahNumberInSurah}</span>
                 {isMemorized && (
-                  <span className="text-[10px] text-emerald-400">✓ Memorized</span>
+                  <span className="text-[10px] text-emerald-400">✓ {t('Memorized')}</span>
                 )}
               </button>
             );

@@ -2,10 +2,13 @@ import json
 import os
 import re
 import shutil
+import time
+import urllib.request
+import urllib.error
 from fastapi.staticfiles import StaticFiles
 import uuid
 from pathlib import Path
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Union
 
 from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Form
@@ -13,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from sqlalchemy import func, inspect, or_, text
-from passlib.context import CryptContext
+import bcrypt
 from jose import JWTError, jwt
 from dotenv import load_dotenv
 import google.generativeai as genai
@@ -53,6 +56,9 @@ Respond with accuracy, humility, and compassion. Ground answers in the Holy Qura
 Do not invent Quranic verses, Hadith, citations, names, or rulings. Clearly distinguish established guidance from interpretation.
 For questions involving fiqh, inheritance, medical concerns, mental health, or major personal decisions, encourage consultation with a qualified scholar or appropriate professional.
 Never issue absolute personal fatwas. Use accessible language and answer calmly in the user's language, matching English, Urdu, or Arabic when appropriate.
+Reply explanation, Tafseer summary, and practical guidance in the user's language. If the user writes in Roman Urdu, use natural Roman Urdu for all explanations.
+Every Quranic verse or Ayah you quote MUST be written strictly in Arabic script with harakat. Do not replace an Arabic Ayah with an English or Urdu translation, and do not add an inline English or Urdu translation of the Ayah text unless the user explicitly asks for one.
+Put every quoted Ayah on its own dedicated line or block, followed by its (Surah Name X:Y) citation on the next line.
 If the provided context references a verse, include its Surah name and Ayah number accurately."""
 
 if GEMINI_API_KEY:
@@ -101,7 +107,6 @@ SECRET_KEY = os.getenv("JWT_SECRET_KEY", "quran-opinion-ai-super-secret-key-chan
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 days
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
 
@@ -148,11 +153,17 @@ def get_current_admin_user(
 
 def hash_password(password: str) -> str:
     """Hashes a plaintext password using bcrypt."""
-    return pwd_context.hash(password)
+    password_bytes = password.encode("utf-8")[:72]
+    return bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode("ascii")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifies a plaintext password against the stored bcrypt hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        password_bytes = plain_password.encode("utf-8")[:72]
+        hashed_bytes = hashed_password.encode("ascii")
+        return bcrypt.checkpw(password_bytes, hashed_bytes)
+    except (ValueError, UnicodeEncodeError):
+        return False
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Generates a signed JWT access token."""
@@ -194,13 +205,114 @@ app.add_middleware(
 
 
 # ==============================================================================
+# Live International Metal Rates
+# ==============================================================================
+METAL_RATE_CACHE = None
+METAL_RATE_CACHE_TIME = 0.0
+METAL_RATE_CACHE_TTL_SECONDS = 60 * 60
+TROY_OUNCE_TO_GRAMS = 31.1035
+TOLA_TO_GRAMS = 11.664
+GOLD_NISAB_GRAMS = 87.48
+SILVER_NISAB_GRAMS = 612.36
+
+
+def _fetch_json_url(url: str) -> dict:
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": "QuranGuidanceAI/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=6) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("The external rate service returned invalid JSON.")
+    return payload
+
+
+@app.get("/api/metal-rates", summary="Get live international gold and silver rates in PKR")
+def get_metal_rates():
+    global METAL_RATE_CACHE, METAL_RATE_CACHE_TIME
+
+    now = time.time()
+    if METAL_RATE_CACHE is not None and now - METAL_RATE_CACHE_TIME < METAL_RATE_CACHE_TTL_SECONDS:
+        cached_response = dict(METAL_RATE_CACHE)
+        cached_response["cached"] = True
+        cached_response["stale"] = False
+        return cached_response
+
+    try:
+        gold_payload = _fetch_json_url("https://api.gold-api.com/price/XAU")
+        silver_payload = _fetch_json_url("https://api.gold-api.com/price/XAG")
+        fx_payload = _fetch_json_url("https://open.er-api.com/v6/latest/USD")
+
+        gold_usd_per_ounce = float(gold_payload["price"])
+        silver_usd_per_ounce = float(silver_payload["price"])
+        usd_to_pkr = float(fx_payload["rates"]["PKR"])
+        if (
+            not all(
+                (
+                    gold_usd_per_ounce > 0,
+                    silver_usd_per_ounce > 0,
+                    usd_to_pkr > 0,
+                )
+            )
+        ):
+            raise ValueError("The external rate service returned non-positive values.")
+
+        gold_per_gram_pkr = gold_usd_per_ounce / TROY_OUNCE_TO_GRAMS * usd_to_pkr
+        silver_per_gram_pkr = silver_usd_per_ounce / TROY_OUNCE_TO_GRAMS * usd_to_pkr
+        response = {
+            "gold_per_gram_pkr": gold_per_gram_pkr,
+            "gold_per_tola_pkr": gold_per_gram_pkr * TOLA_TO_GRAMS,
+            "silver_per_gram_pkr": silver_per_gram_pkr,
+            "silver_per_tola_pkr": silver_per_gram_pkr * TOLA_TO_GRAMS,
+            "gold_nisab_pkr": GOLD_NISAB_GRAMS * gold_per_gram_pkr,
+            "silver_nisab_pkr": SILVER_NISAB_GRAMS * silver_per_gram_pkr,
+            "usd_to_pkr": usd_to_pkr,
+            "source": "international_spot",
+            "cached": False,
+            "stale": False,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        METAL_RATE_CACHE = dict(response)
+        METAL_RATE_CACHE_TIME = now
+        return response
+    except (
+        urllib.error.URLError,
+        urllib.error.HTTPError,
+        TimeoutError,
+        json.JSONDecodeError,
+        KeyError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        if METAL_RATE_CACHE is not None:
+            stale_response = dict(METAL_RATE_CACHE)
+            stale_response["cached"] = True
+            stale_response["stale"] = True
+            stale_response["source"] = "international_spot"
+            return stale_response
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Live metal rates are currently unavailable. Please enter market rates manually.",
+        ) from exc
+
+
+# ==============================================================================
 # AI Response Generator
 # ==============================================================================
 def generate_ai_response(prompt: str, context_verses: List[models.QuranReference]) -> str:
     if gemini_model is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="GEMINI_API_KEY is not configured on the backend.",
+        if not context_verses:
+            return "Mazeed qayinat ke liye local Quran reference match nahi mila. Main maujood Quran_References mein se koi bhi ghair-muta'liq ayah dikhane ke bajaye tafseeli jawab ke liye mazeed topic ya Surah/Ayah ki maloomat dene ki darkhwast karta hoon."
+        verse = context_verses[0]
+        tafsir = f"\n\nTafseer: {verse.tafsir}" if verse.tafsir else ""
+        return (
+            "Allah ki rehnumai se mansoob chand aham baatein in chuno mein hain:\n\n"
+            f"{verse.arabic_text}\n"
+            f"(Surah {verse.surah_no}:{verse.ayat_no})"
+            f"{tafsir}\n\n"
+            "Is ayah ka matlab aap ke liye: is mein Allah ki hikmat, sabr, aur us ki rehnumai par tawajjuh ka paigham hai. "
+            "Amali tor par apni neeyat saaf rakhein, dua aur zikr ko mamool banayen, aur dilchaspi ke mutabiq aalim-e-deen se rehnumai lein."
         )
     
     context_lines = []
@@ -213,10 +325,16 @@ def generate_ai_response(prompt: str, context_verses: List[models.QuranReference
         )
 
     context = "\n\n".join(context_lines) if context_lines else "No database references were found."
+    no_exact_match_note = (
+        "No exact topic match was found in the local Quran_References table. "
+        "Do not invent or substitute an unrelated verse."
+        if not context_verses
+        else ""
+    )
     composed_prompt = (
         "Use the following Quran reference context only when it is relevant to the user's question. "
         "Do not claim a reference is relevant if it is not.\n\n"
-        f"{context}\n\nUser question: {prompt}"
+        f"{no_exact_match_note}\n\n{context}\n\nUser question: {prompt}"
     )
 
     try:
@@ -542,23 +660,28 @@ def chat_endpoint(
 ):
     user_prompt = payload.prompt.strip()
 
-    # 1. Search for relevant Quranic references in the MySQL database
-    # Extracts keywords from prompt to search translation and tafsir fields
-    keywords = [kw for kw in user_prompt.lower().split() if len(kw) > 3]
-    
-    query = db.query(models.QuranReference)
-    if keywords:
-        filters = []
-        for kw in keywords[:4]:
-            filters.append(models.QuranReference.translation.ilike(f"%{kw}%"))
-            filters.append(models.QuranReference.tafsir.ilike(f"%{kw}%"))
-        query = query.filter(or_(*filters))
+    # 1. Search for exact topic-relevant Quranic references.
+    lowered_prompt = user_prompt.lower()
+    topic_ayahs: list[tuple[list[str], tuple[int, int]]] = [
+        (["focus", "concentration", "student", "study", "ilme", "ilm", "ilmi", "padh", "seek knowledge"], (20, 114)),
+        (["namaz", "salah", "prayer", "نماز", "صل"], (29, 45)),
+        (["anger", "gussa", "ghussa", "rage", "control anger"], (3, 134)),
+        (["rizq", "rozi", "barkat", "barakat", "sustenance", "provision"], (28, 24)),
+        (["praise", "hamd", "alhamdulillah", "fatihah", "fatiha", "الحمد لله"], (1, 2)),
+    ]
+    exact_topic = next(
+        ((surah, ayat) for keywords, (surah, ayat) in topic_ayahs
+         if any(keyword in lowered_prompt for keyword in keywords)),
+        None,
+    )
 
-    relevant_verses = query.limit(3).all()
-
-    # Fallback to general authentic verses if no keyword match found
-    if not relevant_verses:
-        relevant_verses = db.query(models.QuranReference).limit(2).all()
+    relevant_verses = []
+    if exact_topic:
+        surah, ayat = exact_topic
+        relevant_verses = db.query(models.QuranReference).filter(
+            models.QuranReference.surah_no == surah,
+            models.QuranReference.ayat_no == ayat,
+        ).limit(1).all()
 
     # 2. Generate AI guidance response with Quranic and Gemini context
     ai_text = generate_ai_response(user_prompt, relevant_verses)

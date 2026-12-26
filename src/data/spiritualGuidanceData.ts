@@ -32,7 +32,22 @@ export interface SpiritualGuidanceItem {
   masnoonDua: SpiritualGuidanceDua;
   sunnahPractices: string[];
   comfortingReminder: string;
+  romanTitle?: string;
+  romanEmpathy?: string;
+  romanSunnahPractices?: string[];
+  romanComfortingReminder?: string;
 }
+
+export type SpiritualLanguage = 'en' | 'ur' | 'roman';
+
+export const getLocalizedSpiritualTitle = (item: SpiritualGuidanceItem, language: SpiritualLanguage): string =>
+  language === 'ur' ? item.urduTitle : language === 'roman' ? (item.romanTitle || item.title) : item.title;
+
+export const getLocalizedSpiritualEmpathy = (item: SpiritualGuidanceItem, language: SpiritualLanguage): string =>
+  language === 'roman' ? (item.romanEmpathy || item.empathyOpening) : item.empathyOpening;
+
+export const getLocalizedSpiritualSunnah = (item: SpiritualGuidanceItem, language: SpiritualLanguage): string[] =>
+  language === 'roman' ? (item.romanSunnahPractices || item.sunnahPractices) : item.sunnahPractices;
 
 export const SPIRITUAL_GUIDANCE_PRESETS: SpiritualGuidanceItem[] = [
   {

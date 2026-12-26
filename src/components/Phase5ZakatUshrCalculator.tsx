@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuran } from '../context/QuranContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
-import { ApiError, apiPost } from '../utils/api.ts';
+import { useLanguage } from '../context/LanguageContext.tsx';
+import { apiFetch, ApiError, apiPost } from '../utils/api.ts';
 import {
   Coins,
   Wheat,
@@ -49,9 +50,44 @@ interface UshrApiResult {
   ushr_due_weight: number | null;
 }
 
+interface MetalRatesResult {
+  gold_per_gram_pkr: number;
+  gold_per_tola_pkr: number;
+  silver_per_gram_pkr: number;
+  silver_per_tola_pkr: number;
+  gold_nisab_pkr: number;
+  silver_nisab_pkr: number;
+  usd_to_pkr: number;
+  source: 'international_spot';
+  cached: boolean;
+  stale: boolean;
+  updated_at: string;
+}
+
+export const parseFlexibleAmount = (raw: string): { value: number; error: string | null } => {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: 0, error: null };
+
+  const cleaned = trimmed
+    .replace(/^(?:rs\.?|pkr|\$)\s*/i, '')
+    .replace(/,/g, '')
+    .replace(/\s/g, '');
+
+  if (!cleaned || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(cleaned)) {
+    return { value: 0, error: 'Please enter a valid number' };
+  }
+
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0) {
+    return { value: 0, error: 'Please enter a valid number' };
+  }
+  return { value, error: null };
+};
+
 export const Phase5ZakatUshrCalculator: React.FC = () => {
   const { setActiveTab } = useQuran();
   const { logout } = useAuth();
+  const { t, isRTL } = useLanguage();
 
   const [activeSubTab, setActiveSubTab] = useState<ZakatTab>('wealth');
   const [currency, setCurrency] = useState('PKR');
@@ -61,8 +97,20 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('tola');
   
   // Metal Rates (Default approximations in PKR, customizable)
-  const [goldRatePerTola, setGoldRatePerTola] = useState<number>(240000);
-  const [silverRatePerTola, setSilverRatePerTola] = useState<number>(2800);
+  const [goldRatePerUnit, setGoldRatePerUnit] = useState<string>('240000');
+  const [silverRatePerUnit, setSilverRatePerUnit] = useState<string>('2800');
+  const [goldInputMode, setGoldInputMode] = useState<'quantity' | 'value'>('quantity');
+  const [silverInputMode, setSilverInputMode] = useState<'quantity' | 'value'>('quantity');
+  const [goldDirectValue, setGoldDirectValue] = useState<string>('');
+  const [silverDirectValue, setSilverDirectValue] = useState<string>('');
+  const [useDirectNisab, setUseDirectNisab] = useState(false);
+  const [directNisabThreshold, setDirectNisabThreshold] = useState<string>('');
+  const [zakatFieldErrors, setZakatFieldErrors] = useState<Record<string, string>>({});
+  const [marketRates, setMarketRates] = useState<MetalRatesResult | null>(null);
+  const [marketRatesLoading, setMarketRatesLoading] = useState(false);
+  const [marketRatesNotice, setMarketRatesNotice] = useState<string | null>(null);
+  const [goldRateManuallyEdited, setGoldRateManuallyEdited] = useState(false);
+  const [silverRateManuallyEdited, setSilverRateManuallyEdited] = useState(false);
 
   // Asset inputs
   const [goldWeight, setGoldWeight] = useState<string>('');
@@ -90,6 +138,8 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
   const [ushrLoading, setUshrLoading] = useState(false);
   const [zakatError, setZakatError] = useState<string | null>(null);
   const [ushrError, setUshrError] = useState<string | null>(null);
+  const [ushrFieldErrors, setUshrFieldErrors] = useState<Record<string, string>>({});
+  const [zakatChecked, setZakatChecked] = useState(false);
   const [savedZakatResult, setSavedZakatResult] = useState<{ signature: string; data: ZakatApiResult } | null>(null);
   const [savedUshrResult, setSavedUshrResult] = useState<{ signature: string; data: UshrApiResult } | null>(null);
 
@@ -100,45 +150,102 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
   const SILVER_NISAB_GRAMS = 612.36;
 
   // Rate per gram based on tola (1 Tola ≈ 11.6638 grams)
-  const TOLA_TO_GRAMS = 11.6638;
-  const goldRatePerGram = goldRatePerTola / TOLA_TO_GRAMS;
-  const silverRatePerGram = silverRatePerTola / TOLA_TO_GRAMS;
+  const TOLA_TO_GRAMS = 11.664;
+  const fetchLiveMetalRates = async () => {
+    setMarketRatesLoading(true);
+    setMarketRatesNotice(null);
+    try {
+      const response = await apiFetch('/api/metal-rates');
+      const payload = await response.json().catch(() => null) as
+        | MetalRatesResult
+        | { detail?: string }
+        | null;
+
+      if (!response.ok || !payload || !('gold_per_gram_pkr' in payload)) {
+        const detail = payload && 'detail' in payload ? payload.detail : null;
+        setMarketRatesNotice(detail || t('Offline: please enter market rates manually'));
+        return;
+      }
+
+      setMarketRates(payload);
+      setCurrency('PKR');
+      if (payload.stale) {
+        setMarketRatesNotice(t('Offline: please enter market rates manually'));
+      }
+      if (!goldRateManuallyEdited) {
+        setGoldRatePerUnit(
+          weightUnit === 'tola'
+            ? String(payload.gold_per_tola_pkr)
+            : String(payload.gold_per_gram_pkr)
+        );
+      }
+      if (!silverRateManuallyEdited) {
+        setSilverRatePerUnit(
+          weightUnit === 'tola'
+            ? String(payload.silver_per_tola_pkr)
+            : String(payload.silver_per_gram_pkr)
+        );
+      }
+    } catch {
+      setMarketRatesNotice(t('Offline: please enter market rates manually'));
+    } finally {
+      setMarketRatesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSubTab === 'wealth') {
+      void fetchLiveMetalRates();
+    }
+  }, [activeSubTab]);
+
+  const goldRateParsed = parseFlexibleAmount(goldRatePerUnit).value;
+  const silverRateParsed = parseFlexibleAmount(silverRatePerUnit).value;
+  const goldRatePerGram = weightUnit === 'tola' ? goldRateParsed / TOLA_TO_GRAMS : goldRateParsed;
+  const silverRatePerGram = weightUnit === 'tola' ? silverRateParsed / TOLA_TO_GRAMS : silverRateParsed;
 
   // Nisab threshold values in currency
   const silverNisabValue = useMemo(() => {
-    return SILVER_NISAB_TOLA * silverRatePerTola;
-  }, [silverRatePerTola]);
+    return SILVER_NISAB_GRAMS * silverRatePerGram;
+  }, [silverRatePerGram]);
 
   const goldNisabValue = useMemo(() => {
-    return GOLD_NISAB_TOLA * goldRatePerTola;
-  }, [goldRatePerTola]);
-  const currentNisabValue = nisabStandard === 'silver' ? silverNisabValue : goldNisabValue;
+    return GOLD_NISAB_GRAMS * goldRatePerGram;
+  }, [goldRatePerGram]);
+  const directNisabValue = parseFlexibleAmount(directNisabThreshold).value;
+  const currentNisabValue = useDirectNisab
+    ? directNisabValue
+    : nisabStandard === 'silver'
+      ? silverNisabValue
+      : goldNisabValue;
 
   // Calculations for Wealth Zakat
   const wealthCalculations = useMemo(() => {
-    const goldVal = weightUnit === 'tola'
-      ? (parseFloat(goldWeight) || 0) * goldRatePerTola
-      : (parseFloat(goldWeight) || 0) * goldRatePerGram;
+    const goldQuantity = parseFlexibleAmount(goldWeight).value;
+    const silverQuantity = parseFlexibleAmount(silverWeight).value;
+    const goldVal = goldInputMode === 'value'
+      ? parseFlexibleAmount(goldDirectValue).value
+      : goldQuantity * (weightUnit === 'tola' ? goldRateParsed : goldRatePerGram);
+    const silverVal = silverInputMode === 'value'
+      ? parseFlexibleAmount(silverDirectValue).value
+      : silverQuantity * (weightUnit === 'tola' ? silverRateParsed : silverRatePerGram);
 
-    const silverVal = weightUnit === 'tola'
-      ? (parseFloat(silverWeight) || 0) * silverRatePerTola
-      : (parseFloat(silverWeight) || 0) * silverRatePerGram;
-
-    const cashHandVal = parseFloat(cashInHand) || 0;
-    const cashBankVal = parseFloat(cashInBank) || 0;
-    const inventoryVal = parseFloat(businessInventory) || 0;
-    const loansVal = parseFloat(loansReceivable) || 0;
-    const investmentsVal = parseFloat(otherInvestments) || 0;
+    const cashHandVal = parseFlexibleAmount(cashInHand).value;
+    const cashBankVal = parseFlexibleAmount(cashInBank).value;
+    const inventoryVal = parseFlexibleAmount(businessInventory).value;
+    const loansVal = parseFlexibleAmount(loansReceivable).value;
+    const investmentsVal = parseFlexibleAmount(otherInvestments).value;
 
     const totalGross = goldVal + silverVal + cashHandVal + cashBankVal + inventoryVal + loansVal + investmentsVal;
 
-    const debtsVal = parseFloat(immediateDebts) || 0;
-    const billsVal = parseFloat(billsDue) || 0;
+    const debtsVal = parseFlexibleAmount(immediateDebts).value;
+    const billsVal = parseFlexibleAmount(billsDue).value;
     const totalDeductions = debtsVal + billsVal;
 
-    const netEligibleWealth = Math.max(0, totalGross - totalDeductions);
+    const netEligibleWealth = totalGross - totalDeductions;
     const isNisabReached = netEligibleWealth >= currentNisabValue && netEligibleWealth > 0;
     const zakatDue = isNisabReached ? netEligibleWealth * 0.025 : 0;
+    const nisabShortfall = isNisabReached ? 0 : Math.max(0, currentNisabValue - netEligibleWealth);
 
     return {
       goldVal,
@@ -153,14 +260,19 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
       netEligibleWealth,
       isNisabReached,
       zakatDue,
+      nisabShortfall,
       monthlyBreakdown: zakatDue / 12,
     };
   }, [
     weightUnit,
+    goldRateParsed,
+    silverRateParsed,
+    goldInputMode,
+    silverInputMode,
+    goldDirectValue,
+    silverDirectValue,
     goldWeight,
     silverWeight,
-    goldRatePerTola,
-    silverRatePerTola,
     goldRatePerGram,
     silverRatePerGram,
     cashInHand,
@@ -175,10 +287,10 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
 
   // Calculations for Ushr
   const ushrCalculations = useMemo(() => {
-    const qty = parseFloat(harvestQuantity) || 0;
-    const unitPrice = parseFloat(pricePerUnit) || 0;
+    const qty = parseFlexibleAmount(harvestQuantity).value;
+    const unitPrice = parseFlexibleAmount(pricePerUnit).value;
     const totalProduceValue = qty * unitPrice;
-    const deductibleExpense = parseFloat(agriculturalDebts) || 0;
+    const deductibleExpense = parseFlexibleAmount(agriculturalDebts).value;
     const netHarvestValue = Math.max(0, totalProduceValue - deductibleExpense);
 
     let rate = 0;
@@ -233,7 +345,83 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
   const ushrSignature = `${currency}:${JSON.stringify(ushrPayload)}`;
   const ushrResult = savedUshrResult?.signature === ushrSignature ? savedUshrResult.data : null;
 
+  const updateZakatField = (
+    field: string,
+    rawValue: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    setter(rawValue);
+    const parsed = parseFlexibleAmount(rawValue);
+    setZakatFieldErrors((current) => {
+      const next = { ...current };
+      if (parsed.error) next[field] = parsed.error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  const updateUshrField = (
+    field: string,
+    rawValue: string,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
+    setter(rawValue);
+    const parsed = parseFlexibleAmount(rawValue);
+    setUshrFieldErrors((current) => {
+      const next = { ...current };
+      if (parsed.error) next[field] = parsed.error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  const validateZakatFields = (): boolean => {
+    const fields: Array<[string, string]> = [
+      ['goldRate', goldRatePerUnit],
+      ['silverRate', silverRatePerUnit],
+      ['goldWeight', goldWeight],
+      ['goldValue', goldDirectValue],
+      ['silverWeight', silverWeight],
+      ['silverValue', silverDirectValue],
+      ['cashInHand', cashInHand],
+      ['cashInBank', cashInBank],
+      ['businessInventory', businessInventory],
+      ['loansReceivable', loansReceivable],
+      ['otherInvestments', otherInvestments],
+      ['immediateDebts', immediateDebts],
+      ['billsDue', billsDue],
+      ['directNisab', directNisabThreshold],
+    ];
+    const nextErrors: Record<string, string> = {};
+    fields.forEach(([field, raw]) => {
+      if (field === 'directNisab' && !useDirectNisab) return;
+      if (field === 'goldWeight' && goldInputMode === 'value') return;
+      if (field === 'silverWeight' && silverInputMode === 'value') return;
+      if (field === 'goldValue' && goldInputMode !== 'value') return;
+      if (field === 'silverValue' && silverInputMode !== 'value') return;
+      const parsed = parseFlexibleAmount(raw);
+      if (parsed.error) nextErrors[field] = parsed.error;
+    });
+    if (useDirectNisab && directNisabValue <= 0) {
+      nextErrors.directNisab = t('Please enter a valid Nisab threshold');
+    }
+    if (!useDirectNisab && (
+      !Number.isFinite(goldRateParsed) || !Number.isFinite(silverRateParsed) ||
+      (nisabStandard === 'gold' && goldRateParsed <= 0) ||
+      (nisabStandard === 'silver' && silverRateParsed <= 0)
+    )) {
+      nextErrors[nisabStandard === 'gold' ? 'goldRate' : 'silverRate'] =
+        t('Please enter a valid positive Nisab rate');
+    }
+    setZakatFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const handleCalculateZakat = async () => {
+    if (!validateZakatFields()) {
+      setZakatError('Please correct the highlighted fields.');
+      return;
+    }
     const values = Object.values(zakatPayload).filter((value): value is number => typeof value === 'number');
     if (values.some((value) => !Number.isFinite(value) || value < 0) || currentNisabValue <= 0) {
       setZakatError('Enter valid non-negative asset and liability amounts and a positive Nisab threshold.');
@@ -242,6 +430,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
 
     setZakatLoading(true);
     setZakatError(null);
+    setZakatChecked(true);
     try {
       const data = await apiPost<ZakatApiResult>('/api/zakat-ushr', zakatPayload);
       setSavedZakatResult({ signature: zakatSignature, data });
@@ -250,13 +439,27 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
         logout('Your session expired. Please sign in again.');
         return;
       }
-      setZakatError(error instanceof Error ? error.message : 'Unable to calculate Zakat.');
+      setZakatError(error instanceof Error
+        ? `Server unavailable; showing local calculation. ${error.message}`
+        : 'Server unavailable; showing local calculation.');
     } finally {
       setZakatLoading(false);
     }
   };
 
   const handleCalculateUshr = async () => {
+    const nextErrors: Record<string, string> = {};
+    const quantityParsed = parseFlexibleAmount(harvestQuantity);
+    const priceParsed = parseFlexibleAmount(pricePerUnit);
+    const debtParsed = parseFlexibleAmount(agriculturalDebts);
+    if (quantityParsed.error) nextErrors.harvestQuantity = quantityParsed.error;
+    if (priceParsed.error) nextErrors.pricePerUnit = priceParsed.error;
+    if (debtParsed.error) nextErrors.agriculturalDebts = debtParsed.error;
+    setUshrFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setUshrError('Please correct the highlighted fields.');
+      return;
+    }
     if (
       !Number.isFinite(ushrCalculations.qty) ||
       ushrCalculations.qty <= 0 ||
@@ -294,6 +497,10 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
     setOtherInvestments('');
     setImmediateDebts('');
     setBillsDue('');
+    setZakatChecked(false);
+    setZakatFieldErrors({});
+    setGoldRateManuallyEdited(false);
+    setSilverRateManuallyEdited(false);
   };
 
   const handleResetUshr = () => {
@@ -301,6 +508,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
     setPricePerUnit('');
     setIrrigationType('');
     setAgriculturalDebts('');
+    setUshrFieldErrors({});
   };
 
   const handleCopyReceipt = (text: string) => {
@@ -316,7 +524,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
   const formatExact = (num: number) => num.toLocaleString(undefined, { maximumFractionDigits: 4 });
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 max-w-5xl mx-auto">
       {/* Header Banner */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-stone-900 to-stone-950 border border-emerald-500/30 p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -325,18 +533,18 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-semibold tracking-wide uppercase">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Phase 5: Islamic Jurisprudential Standards</span>
+              <span>{t('Phase 5: Islamic Jurisprudential Standards')}</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-              Zakat &amp; Ushr Calculator
+              {t('Zakat & Ushr Calculator')}
               <span className="text-sm font-normal text-stone-400 font-arabic hidden sm:inline">
                 (حسابِ زکوٰۃ و عشر)
               </span>
             </h1>
 
             <p className="text-stone-300 text-sm leading-relaxed">
-              Precise, step-by-step Islamic wealth and agricultural zakat calculation adhering to the authentic Nisab thresholds of gold (7.5 Tola), silver (52.5 Tola), immediate debt deduction, and Quranic irrigation-based Ushr rates (10% natural / 5% artificial).
+              {t('Zakat and Ushr intro')}
             </p>
 
             <div className="pt-1 text-xs text-stone-400 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -377,7 +585,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
           }`}
         >
           <Coins className="w-4 h-4" />
-          <span>1. Wealth Zakat (Gold, Silver, Cash &amp; Assets)</span>
+          <span>{t('1. Wealth Zakat (Gold, Silver, Cash & Assets)')}</span>
           <span className="text-[10px] bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-500/30 hidden sm:inline">
             2.5% Rate
           </span>
@@ -392,7 +600,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
           }`}
         >
           <Wheat className="w-4 h-4" />
-          <span>2. Agricultural Zakat (Ushr on Crops / فصل)</span>
+          <span>{t('2. Agricultural Zakat (Ushr on Crops)')}</span>
           <span className="text-[10px] bg-emerald-950/80 px-1.5 py-0.5 rounded border border-emerald-500/30 hidden sm:inline">
             10% or 5%
           </span>
@@ -409,7 +617,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
             {/* Gold Nisab Card */}
             <div className="rounded-2xl bg-amber-950/20 border border-amber-500/30 p-4 space-y-1">
               <div className="flex items-center justify-between text-amber-400 text-xs font-bold uppercase">
-                <span>Gold Nisab Standard</span>
+                <span>{t('Gold Nisab Standard')}</span>
                 <Coins className="w-4 h-4" />
               </div>
               <div className="text-xl font-extrabold text-white">
@@ -423,7 +631,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
             {/* Silver Nisab Card */}
             <div className="rounded-2xl bg-slate-900/60 border border-slate-500/30 p-4 space-y-1">
               <div className="flex items-center justify-between text-slate-300 text-xs font-bold uppercase">
-                <span>Silver Nisab Standard</span>
+                <span>{t('Silver Nisab Standard')}</span>
                 <Coins className="w-4 h-4" />
               </div>
               <div className="text-xl font-extrabold text-white">
@@ -437,7 +645,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
             {/* Cash & Savings Rule Card */}
             <div className="rounded-2xl bg-emerald-950/20 border border-emerald-500/30 p-4 space-y-1">
               <div className="flex items-center justify-between text-emerald-400 text-xs font-bold uppercase">
-                <span>Cash &amp; Savings Rule</span>
+                <span>{t('Cash & Savings Rule')}</span>
                 <CheckCircle2 className="w-4 h-4" />
               </div>
               <div className="text-sm font-bold text-white">
@@ -465,6 +673,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
+                  dir="ltr"
                   className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-medium focus:outline-none focus:border-emerald-500"
                 >
                   <option value="PKR">PKR (Pakistani Rupee ₨)</option>
@@ -482,7 +691,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                 <div className="flex rounded-xl bg-stone-950 border border-stone-700 p-0.5">
                   <button
                     type="button"
-                    onClick={() => setWeightUnit('tola')}
+                    onClick={() => {
+                      setWeightUnit('tola');
+                      if (marketRates && !goldRateManuallyEdited) {
+                        setGoldRatePerUnit(String(marketRates.gold_per_tola_pkr));
+                      }
+                      if (marketRates && !silverRateManuallyEdited) {
+                        setSilverRatePerUnit(String(marketRates.silver_per_tola_pkr));
+                      }
+                    }}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       weightUnit === 'tola' ? 'bg-emerald-600 text-white' : 'text-stone-400 hover:text-white'
                     }`}
@@ -491,7 +708,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setWeightUnit('gram')}
+                    onClick={() => {
+                      setWeightUnit('gram');
+                      if (marketRates && !goldRateManuallyEdited) {
+                        setGoldRatePerUnit(String(marketRates.gold_per_gram_pkr));
+                      }
+                      if (marketRates && !silverRateManuallyEdited) {
+                        setSilverRatePerUnit(String(marketRates.silver_per_gram_pkr));
+                      }
+                    }}
                     className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                       weightUnit === 'gram' ? 'bg-emerald-600 text-white' : 'text-stone-400 hover:text-white'
                     }`}
@@ -506,11 +731,17 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                   Gold Rate ({currency} / {weightUnit === 'tola' ? 'Tola' : 'g'})
                 </label>
                 <input
-                  type="number"
-                  value={goldRatePerTola}
-                  onChange={(e) => setGoldRatePerTola(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-bold focus:outline-none focus:border-amber-500"
+                  type="text"
+                  inputMode="decimal"
+                  value={goldRatePerUnit}
+                  onChange={(e) => {
+                    setGoldRateManuallyEdited(true);
+                    updateZakatField('goldRate', e.target.value, setGoldRatePerUnit);
+                  }}
+                  onWheel={(e) => e.currentTarget.blur()}
+                  className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-bold focus:outline-none focus:border-amber-500"
                 />
+                {zakatFieldErrors.goldRate && <p className="mt-1 text-[10px] text-rose-300">{t(zakatFieldErrors.goldRate)}</p>}
               </div>
 
               <div>
@@ -518,18 +749,27 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                   Silver Rate ({currency} / {weightUnit === 'tola' ? 'Tola' : 'g'})
                 </label>
                 <input
-                  type="number"
-                  value={silverRatePerTola}
-                  onChange={(e) => setSilverRatePerTola(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-bold focus:outline-none focus:border-slate-500"
+                  type="text"
+                  inputMode="decimal"
+                  value={silverRatePerUnit}
+                  onChange={(e) => {
+                    setSilverRateManuallyEdited(true);
+                    updateZakatField('silverRate', e.target.value, setSilverRatePerUnit);
+                  }}
+                  onWheel={(e) => e.currentTarget.blur()}
+                  className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-bold focus:outline-none focus:border-slate-500"
                 />
+                {zakatFieldErrors.silverRate && <p className="mt-1 text-[10px] text-rose-300">{t(zakatFieldErrors.silverRate)}</p>}
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-emerald-300 mb-1">Nisab Standard</label>
                 <select
                   value={nisabStandard}
-                  onChange={(e) => setNisabStandard(e.target.value as 'silver' | 'gold')}
+                  onChange={(e) => {
+                    setUseDirectNisab(false);
+                    setNisabStandard(e.target.value as 'silver' | 'gold');
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-xs font-bold focus:outline-none focus:border-emerald-500"
                 >
                   <option value="silver">Silver ({currency} {formatNumber(silverNisabValue)})</option>
@@ -537,6 +777,71 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                 </select>
               </div>
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              type="button"
+              onClick={() => void fetchLiveMetalRates()}
+              disabled={marketRatesLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-900/60 disabled:opacity-50"
+            >
+              {marketRatesLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CloudRain className="h-3.5 w-3.5" />}
+              {marketRatesLoading
+                ? t('Fetching Live Rates...')
+                : t('Fetch Live Market Rates')}
+            </button>
+            {marketRatesNotice && (
+              <p role="alert" className="text-[11px] text-amber-300">
+                {marketRatesNotice}
+              </p>
+            )}
+          </div>
+          {marketRates && (
+            <div className="mt-2 rounded-xl border border-stone-800 bg-stone-950/60 px-3 py-2 text-[10px] text-stone-400">
+              <span className="font-semibold text-emerald-300">
+                {marketRates.stale
+                  ? t('Cached Live International Spot Rate (approximate)')
+                  : t('Live International Spot Rate (approximate)')}
+              </span>
+              <span className="mx-2">•</span>
+              <span>
+                {t('Updated')}: {new Date(marketRates.updated_at).toLocaleString()}
+              </span>
+              <span className="mx-2">•</span>
+              <span>{t('Local Sarafa rates may vary slightly.')}</span>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-stone-800 bg-stone-950/70 p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-stone-300">
+              <input
+                type="checkbox"
+                checked={useDirectNisab}
+                onChange={(e) => setUseDirectNisab(e.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              {t('Use a direct Nisab threshold')}
+            </label>
+            {useDirectNisab && (
+              <div className="mt-3">
+                <label className="block text-xs font-medium text-stone-400 mb-1">
+                  {t('Direct Nisab Threshold')} ({currency})
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={directNisabThreshold}
+                  onChange={(e) => updateZakatField('directNisab', e.target.value, setDirectNisabThreshold)}
+                  onWheel={(e) => e.currentTarget.blur()}
+                  placeholder="e.g. 150000"
+                  className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-white text-sm focus:outline-none focus:border-emerald-500"
+                />
+                {zakatFieldErrors.directNisab && (
+                  <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.directNisab}</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Form: Assets & Debts Split Layout */}
@@ -567,14 +872,36 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                       Value: {currency} {formatNumber(wealthCalculations.goldVal)}
                     </span>
                   </div>
+                  <div className="mb-2 flex rounded-xl bg-stone-950 border border-stone-800 p-0.5">
+                    <button type="button" onClick={() => setGoldInputMode('quantity')}
+                      className={`flex-1 rounded-lg px-2 py-1 text-[10px] font-bold ${goldInputMode === 'quantity' ? 'bg-emerald-600 text-white' : 'text-stone-400'}`}>Quantity</button>
+                    <button type="button" onClick={() => setGoldInputMode('value')}
+                      className={`flex-1 rounded-lg px-2 py-1 text-[10px] font-bold ${goldInputMode === 'value' ? 'bg-emerald-600 text-white' : 'text-stone-400'}`}>Direct Value</button>
+                  </div>
+                  {goldInputMode === 'quantity' ? (
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     value={goldWeight}
-                    onChange={(e) => setGoldWeight(e.target.value)}
+                    onChange={(e) => updateZakatField('goldWeight', e.target.value, setGoldWeight)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder={`e.g. 8 ${weightUnit}`}
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  ) : (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={goldDirectValue}
+                      onChange={(e) => updateZakatField('goldValue', e.target.value, setGoldDirectValue)}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      placeholder={`e.g. ${currency} 500000`}
+                      className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    />
+                  )}
+                  {(zakatFieldErrors.goldWeight || zakatFieldErrors.goldValue) && (
+                    <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.goldWeight || zakatFieldErrors.goldValue}</p>
+                  )}
                 </div>
 
                 {/* Silver */}
@@ -587,14 +914,36 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                       Value: {currency} {formatNumber(wealthCalculations.silverVal)}
                     </span>
                   </div>
+                  <div className="mb-2 flex rounded-xl bg-stone-950 border border-stone-800 p-0.5">
+                    <button type="button" onClick={() => setSilverInputMode('quantity')}
+                      className={`flex-1 rounded-lg px-2 py-1 text-[10px] font-bold ${silverInputMode === 'quantity' ? 'bg-emerald-600 text-white' : 'text-stone-400'}`}>Quantity</button>
+                    <button type="button" onClick={() => setSilverInputMode('value')}
+                      className={`flex-1 rounded-lg px-2 py-1 text-[10px] font-bold ${silverInputMode === 'value' ? 'bg-emerald-600 text-white' : 'text-stone-400'}`}>Direct Value</button>
+                  </div>
+                  {silverInputMode === 'quantity' ? (
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     value={silverWeight}
-                    onChange={(e) => setSilverWeight(e.target.value)}
+                    onChange={(e) => updateZakatField('silverWeight', e.target.value, setSilverWeight)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder={`e.g. 60 ${weightUnit}`}
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  ) : (
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={silverDirectValue}
+                      onChange={(e) => updateZakatField('silverValue', e.target.value, setSilverDirectValue)}
+                      onWheel={(e) => e.currentTarget.blur()}
+                      placeholder={`e.g. ${currency} 50000`}
+                      className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    />
+                  )}
+                  {(zakatFieldErrors.silverWeight || zakatFieldErrors.silverValue) && (
+                    <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.silverWeight || zakatFieldErrors.silverValue}</p>
+                  )}
                 </div>
 
                 {/* Cash in Hand */}
@@ -603,12 +952,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     Cash in Hand &amp; Wallets ({currency})
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={cashInHand}
-                    onChange={(e) => setCashInHand(e.target.value)}
+                    onChange={(e) => updateZakatField('cashInHand', e.target.value, setCashInHand)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 50000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {zakatFieldErrors.cashInHand && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.cashInHand}</p>}
                 </div>
 
                 {/* Bank Accounts */}
@@ -617,12 +969,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     Cash in Bank Accounts &amp; Savings ({currency})
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={cashInBank}
-                    onChange={(e) => setCashInBank(e.target.value)}
+                    onChange={(e) => updateZakatField('cashInBank', e.target.value, setCashInBank)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 350000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {zakatFieldErrors.cashInBank && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.cashInBank}</p>}
                 </div>
 
                 {/* Business Inventory */}
@@ -634,12 +989,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     <span className="text-[10px] text-stone-500">Wholesale market value</span>
                   </div>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={businessInventory}
-                    onChange={(e) => setBusinessInventory(e.target.value)}
+                    onChange={(e) => updateZakatField('businessInventory', e.target.value, setBusinessInventory)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 200000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {zakatFieldErrors.businessInventory && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.businessInventory}</p>}
                 </div>
 
                 {/* Loans Receivable */}
@@ -650,12 +1008,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     </label>
                   </div>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={loansReceivable}
-                    onChange={(e) => setLoansReceivable(e.target.value)}
+                    onChange={(e) => updateZakatField('loansReceivable', e.target.value, setLoansReceivable)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 50000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {zakatFieldErrors.loansReceivable && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.loansReceivable}</p>}
                 </div>
 
                 {/* Other Liquid Assets */}
@@ -664,12 +1025,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     Other Investments / Shares / Prize Bonds ({currency})
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={otherInvestments}
-                    onChange={(e) => setOtherInvestments(e.target.value)}
+                    onChange={(e) => updateZakatField('otherInvestments', e.target.value, setOtherInvestments)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 100000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {zakatFieldErrors.otherInvestments && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.otherInvestments}</p>}
                 </div>
               </div>
             </div>
@@ -695,12 +1059,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                       <span className="text-[10px] text-stone-500">Short-term liabilities due now</span>
                     </div>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       value={immediateDebts}
-                      onChange={(e) => setImmediateDebts(e.target.value)}
+                      onChange={(e) => updateZakatField('immediateDebts', e.target.value, setImmediateDebts)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       placeholder="e.g. 40000"
-                      className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-rose-500 text-white text-sm focus:outline-none"
+                      className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-rose-500 text-white text-sm focus:outline-none"
                     />
+                    {zakatFieldErrors.immediateDebts && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.immediateDebts}</p>}
                   </div>
 
                   <div>
@@ -710,12 +1077,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                       </label>
                     </div>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       value={billsDue}
-                      onChange={(e) => setBillsDue(e.target.value)}
+                      onChange={(e) => updateZakatField('billsDue', e.target.value, setBillsDue)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       placeholder="e.g. 25000"
-                      className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-rose-500 text-white text-sm focus:outline-none"
+                      className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-rose-500 text-white text-sm focus:outline-none"
                     />
+                    {zakatFieldErrors.billsDue && <p className="mt-1 text-[10px] text-rose-300">{zakatFieldErrors.billsDue}</p>}
                   </div>
                 </div>
 
@@ -748,21 +1118,21 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                 {/* Mathematical Step-by-Step Breakdown */}
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between py-1 border-b border-stone-800/50">
-                    <span className="text-stone-400">Total Gross Assets:</span>
+                    <span className="text-stone-400">{t('Total Gross Assets')}:</span>
                     <span className="font-semibold text-white">
                       {currency} {zakatResult ? formatExact(zakatResult.total_assets) : formatNumber(wealthCalculations.totalGross)}
                     </span>
                   </div>
 
                   <div className="flex justify-between py-1 border-b border-stone-800/50">
-                    <span className="text-rose-400">Less Immediate Deductions:</span>
+                    <span className="text-rose-400">{t('Deductions')}:</span>
                     <span className="font-semibold text-rose-300">
                       - {currency} {zakatResult ? formatExact(zakatResult.liabilities) : formatNumber(wealthCalculations.totalDeductions)}
                     </span>
                   </div>
 
                   <div className="flex justify-between py-1.5 border-b border-stone-800 font-bold">
-                    <span className="text-stone-200">Net Zakat-Eligible Wealth:</span>
+                    <span className="text-stone-200">{t('Net Wealth')}:</span>
                     <span className="text-emerald-300">
                       {currency} {zakatResult ? formatExact(zakatResult.net_wealth) : formatNumber(wealthCalculations.netEligibleWealth)}
                     </span>
@@ -775,6 +1145,56 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     <span>{currency} {zakatResult ? formatExact(zakatResult.nisab_threshold) : formatNumber(currentNisabValue)}</span>
                   </div>
                 </div>
+                {zakatChecked && (
+                  <div className={`rounded-2xl border p-4 text-center ${
+                    (zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached)
+                      ? 'border-emerald-500/60 bg-emerald-950/70'
+                      : 'border-amber-500/60 bg-amber-950/50'
+                  }`} role="status" aria-live="polite">
+                    <div className={`text-lg sm:text-xl font-black tracking-wide ${
+                      (zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached)
+                        ? 'text-emerald-300'
+                        : 'text-amber-300'
+                    }`}>
+                      {(zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached)
+                        ? `${t('ELIGIBLE')} (${t('Sahib-e-Nisab')})`
+                        : t('NOT ELIGIBLE')}
+                    </div>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                      <div className="rounded-xl bg-stone-950/70 px-3 py-2">
+                        <div className="text-stone-400">{t('Net Wealth')}</div>
+                        <div className="font-bold text-white">{currency} {
+                          zakatResult ? formatExact(zakatResult.net_wealth) : formatExact(wealthCalculations.netEligibleWealth)
+                        }</div>
+                      </div>
+                      <div className="rounded-xl bg-stone-950/70 px-3 py-2">
+                        <div className="text-stone-400">{t('Nisab Threshold')}</div>
+                        <div className="font-bold text-white">{currency} {
+                          zakatResult ? formatExact(zakatResult.nisab_threshold) : formatExact(currentNisabValue)
+                        }</div>
+                      </div>
+                      <div className="rounded-xl bg-stone-950/70 px-3 py-2">
+                        <div className="text-stone-400">
+                          {(zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached)
+                            ? t('Zakat Due')
+                            : t('Remaining Shortfall')}
+                        </div>
+                        <div className="font-bold text-white">{currency} {
+                          (zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached)
+                            ? formatExact(zakatResult?.zakat_due ?? wealthCalculations.zakatDue)
+                            : formatExact(zakatResult
+                                ? Math.max(0, zakatResult.nisab_threshold - zakatResult.net_wealth)
+                                : wealthCalculations.nisabShortfall)
+                        }</div>
+                      </div>
+                    </div>
+                    {!(zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached) && (
+                      <div className="mt-2 text-sm font-extrabold text-rose-300">
+                        {t('Zakat Due')}: {currency} 0
+                      </div>
+                    )}
+                  </div>
+                )}
                 {zakatResult && (
                   <div className="grid grid-cols-2 gap-2 rounded-xl border border-stone-800 bg-stone-950/60 p-3 text-[11px]">
                     {Object.entries(zakatResult.asset_breakdown).map(([name, value]) => (
@@ -807,10 +1227,19 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     type="button"
                     onClick={handleCalculateZakat}
                     disabled={zakatLoading}
+                    className="flex-1 py-2 px-3 rounded-xl border border-emerald-500/50 bg-emerald-950/70 hover:bg-emerald-900/80 disabled:opacity-50 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2"
+                  >
+                    {zakatLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                    {zakatLoading ? t('Calculating...') : t('Check Eligibility')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCalculateZakat}
+                    disabled={zakatLoading}
                     className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2"
                   >
                     {zakatLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
-                    {zakatLoading ? 'Calculating...' : 'Calculate with Server'}
+                    {zakatLoading ? t('Calculating...') : t('Calculate with Server')}
                   </button>
                   <button
                     onClick={() => handleCopyReceipt(`ZAKAT CALCULATION SUMMARY:\nTotal Gross Assets: ${currency} ${zakatResult ? formatExact(zakatResult.total_assets) : formatNumber(wealthCalculations.totalGross)}\nLiabilities: ${currency} ${zakatResult ? formatExact(zakatResult.liabilities) : formatNumber(wealthCalculations.totalDeductions)}\nNet Wealth: ${currency} ${zakatResult ? formatExact(zakatResult.net_wealth) : formatNumber(wealthCalculations.netEligibleWealth)}\nNisab Threshold: ${currency} ${zakatResult ? formatExact(zakatResult.nisab_threshold) : formatNumber(currentNisabValue)}\nStatus: ${(zakatResult?.nisab_reached ?? wealthCalculations.isNisabReached) ? 'Nisab Reached (Fard)' : 'Below Nisab'}\nTOTAL ZAKAT DUE (2.5%): ${currency} ${zakatResult ? formatExact(zakatResult.zakat_due) : formatNumber(wealthCalculations.zakatDue)}`)}
@@ -824,7 +1253,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" />
-                        <span>Copy Summary</span>
+                        <span>{t('Copy Summary')}</span>
                       </>
                     )}
                   </button>
@@ -833,7 +1262,7 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     onClick={() => setActiveTab('opinion')}
                     className="py-2 px-3 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center justify-center space-x-1 transition-colors"
                   >
-                    <span>Ask AI</span>
+                    <span>{t('Ask AI')}</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
@@ -956,12 +1385,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                       Harvested Quantity (کل پیداوار)
                     </label>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       value={harvestQuantity}
-                      onChange={(e) => setHarvestQuantity(e.target.value)}
+                      onChange={(e) => updateUshrField('harvestQuantity', e.target.value, setHarvestQuantity)}
+                      onWheel={(e) => e.currentTarget.blur()}
                       placeholder="e.g. 200"
-                      className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                      className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                     />
+                    {ushrFieldErrors.harvestQuantity && <p className="mt-1 text-[10px] text-rose-300">{ushrFieldErrors.harvestQuantity}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-stone-300 mb-1">Unit</label>
@@ -983,12 +1415,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     Market Price per {quantityUnit.toUpperCase()} ({currency})
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={pricePerUnit}
-                    onChange={(e) => setPricePerUnit(e.target.value)}
+                    onChange={(e) => updateUshrField('pricePerUnit', e.target.value, setPricePerUnit)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 3900"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {ushrFieldErrors.pricePerUnit && <p className="mt-1 text-[10px] text-rose-300">{ushrFieldErrors.pricePerUnit}</p>}
                 </div>
 
                 {/* Irrigation selection radio */}
@@ -1032,12 +1467,15 @@ export const Phase5ZakatUshrCalculator: React.FC = () => {
                     Deductible Harvesting Costs (if permissible in your Fiqh) ({currency})
                   </label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     value={agriculturalDebts}
-                    onChange={(e) => setAgriculturalDebts(e.target.value)}
+                    onChange={(e) => updateUshrField('agriculturalDebts', e.target.value, setAgriculturalDebts)}
+                    onWheel={(e) => e.currentTarget.blur()}
                     placeholder="e.g. 20000"
-                    className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
+                    className="amount-input w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-800 focus:border-emerald-500 text-white text-sm focus:outline-none"
                   />
+                  {ushrFieldErrors.agriculturalDebts && <p className="mt-1 text-[10px] text-rose-300">{ushrFieldErrors.agriculturalDebts}</p>}
                 </div>
               </div>
             </div>

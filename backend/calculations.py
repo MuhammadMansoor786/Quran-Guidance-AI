@@ -4,6 +4,10 @@ from api_schemas import (
     ZakatUshrRequest,
 )
 
+GOLD_NISAB_GRAMS = 87.48
+SILVER_NISAB_GRAMS = 612.36
+ZAKAT_RATE = 0.025
+
 
 def calculate_zakat(payload: ZakatUshrRequest) -> ZakatCalculationResponse:
     asset_breakdown = {
@@ -21,11 +25,11 @@ def calculate_zakat(payload: ZakatUshrRequest) -> ZakatCalculationResponse:
     elif payload.nisab_standard == "silver":
         if payload.silver_rate_per_gram is None:
             raise ValueError("A silver rate is required to calculate silver Nisab.")
-        nisab_threshold = 612.36 * payload.silver_rate_per_gram
+        nisab_threshold = SILVER_NISAB_GRAMS * payload.silver_rate_per_gram
     else:
         if payload.gold_rate_per_gram is None:
             raise ValueError("A gold rate is required to calculate gold Nisab.")
-        nisab_threshold = 87.48 * payload.gold_rate_per_gram
+        nisab_threshold = GOLD_NISAB_GRAMS * payload.gold_rate_per_gram
 
     nisab_reached = net_wealth >= nisab_threshold
     return ZakatCalculationResponse(
@@ -35,7 +39,7 @@ def calculate_zakat(payload: ZakatUshrRequest) -> ZakatCalculationResponse:
         nisab_standard=payload.nisab_standard,
         nisab_threshold=nisab_threshold,
         nisab_reached=nisab_reached,
-        zakat_due=net_wealth * 0.025 if nisab_reached else 0,
+        zakat_due=net_wealth * ZAKAT_RATE if nisab_reached else 0,
         asset_breakdown=asset_breakdown,
     )
 

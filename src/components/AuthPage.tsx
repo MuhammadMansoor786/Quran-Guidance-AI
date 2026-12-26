@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { apiFetch } from '../utils/api.ts';
 
 const AuthPage: React.FC = () => {
   const { login, authNotice } = useAuth();
+  const { t, isRTL } = useLanguage();
   const [isLogin, setIsLogin] = useState(true);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -12,8 +14,8 @@ const AuthPage: React.FC = () => {
   const [message, setMessage] = useState(authNotice || '');
 
   useEffect(() => {
-    if (authNotice) setMessage(authNotice);
-  }, [authNotice]);
+    if (authNotice) setMessage(t(authNotice));
+  }, [authNotice, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,9 +32,9 @@ const AuthPage: React.FC = () => {
         const data = await res.json() as { access_token?: string; token_type?: string; user?: { id: number; name: string; email: string; profile_picture?: string | null; created_at?: string; is_admin?: boolean }; detail?: string };
         if (res.ok) {
           if (!data.access_token || !data.user) {
-            throw new Error('The server returned an invalid login response.');
+            throw new Error(t('The server returned an invalid login response.'));
           }
-          setMessage("Login successful!");
+          setMessage(t('Login successful!'));
           login({
             ...data,
             access_token: data.access_token,
@@ -40,11 +42,11 @@ const AuthPage: React.FC = () => {
             user: { ...data.user, is_admin: data.user.is_admin === true },
           });
         } else {
-          setMessage(data.detail || "Login failed");
+          setMessage(data.detail ? data.detail : t('Login failed'));
         }
       } catch (err) {
         console.error(err);
-        setMessage("Network error, backend is down.");
+        setMessage(t('Network error, backend is down.'));
       }
     } else {
       // --- SIGNUP LOGIC (With Photo) ---
@@ -66,24 +68,24 @@ const AuthPage: React.FC = () => {
         
         // YAHAN FIX KIYA GAYA HAI
         if (res.ok) {
-          setMessage("Account created successfully! Please Sign In.");
+          setMessage(t('Account created successfully! Please Sign In.'));
           setIsLogin(true); // Signup ke baad direct Login screen par bhejein
           setPassword(''); // Password field khali kar dein
         } else {
-          setMessage(data.detail || "Signup failed");
+          setMessage(data.detail ? data.detail : t('Signup failed'));
         }
       } catch (err) {
         console.error(err);
-        setMessage("Network error, backend is down.");
+        setMessage(t('Network error, backend is down.'));
       }
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-gray-800 rounded-xl shadow-2xl p-8 border border-emerald-900/50">
         <h2 className="text-3xl font-bold text-center text-emerald-400 mb-8">
-          {isLogin ? 'Welcome Back' : 'Create Account'}
+          {isLogin ? t('Welcome Back') : t('Create Account')}
         </h2>
         
         {message && (
@@ -96,19 +98,20 @@ const AuthPage: React.FC = () => {
           {!isLogin && (
             <>
               <div>
-                <label className="block text-gray-400 text-sm mb-1">Full Name</label>
+                <label className="block text-gray-400 text-sm mb-1">{t('Full Name')}</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full bg-gray-700 text-white rounded-lg px-4 py-2 border border-gray-600 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition"
-                  placeholder="Your full name"
+                  placeholder={t('Your full name')}
+                  dir="ltr"
                 />
               </div>
 
               <div>
-                <label className="block text-gray-400 text-sm mb-1">Profile Photo (Optional)</label>
+                <label className="block text-gray-400 text-sm mb-1">{t('Profile Photo (Optional)')}</label>
                 <input
                   type="file"
                   accept="image/*"
@@ -125,7 +128,7 @@ const AuthPage: React.FC = () => {
           )}
 
           <div>
-            <label className="block text-gray-400 text-sm mb-1">Email Address</label>
+            <label className="block text-gray-400 text-sm mb-1">{t('Email Address')}</label>
             <input
               type="email"
               required
@@ -133,11 +136,12 @@ const AuthPage: React.FC = () => {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-gray-700 text-white rounded-lg px-4 py-2 border border-gray-600 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition"
               placeholder="name@example.com"
+              dir="ltr"
             />
           </div>
 
           <div>
-            <label className="block text-gray-400 text-sm mb-1">Password</label>
+            <label className="block text-gray-400 text-sm mb-1">{t('Password')}</label>
             <input
               type="password"
               required
@@ -145,6 +149,7 @@ const AuthPage: React.FC = () => {
               onChange={(e) => setPassword(e.target.value)}
               className="w-full bg-gray-700 text-white rounded-lg px-4 py-2 border border-gray-600 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none transition"
               placeholder="••••••••"
+              dir="ltr"
             />
           </div>
 
@@ -152,18 +157,18 @@ const AuthPage: React.FC = () => {
             type="submit"
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200"
           >
-            {isLogin ? 'Sign In' : 'Sign Up'}
+            {isLogin ? t('Sign In') : t('Sign Up')}
           </button>
         </form>
 
         <p className="mt-6 text-center text-gray-400 text-sm">
-          {isLogin ? "Don't have an account? " : "Already have an account? "}
+          {isLogin ? t("Don't have an account? ") : t('Already have an account? ')}
           <button
             type="button"
             onClick={() => setIsLogin(!isLogin)}
             className="text-emerald-400 hover:text-emerald-300 font-semibold"
           >
-            {isLogin ? 'Sign up here' : 'Login here'}
+            {isLogin ? t('Sign up here') : t('Login here')}
           </button>
         </p>
       </div>

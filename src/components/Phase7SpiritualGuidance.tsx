@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import {
   Heart,
   Sparkles,
@@ -21,10 +22,14 @@ import {
 import {
   SPIRITUAL_GUIDANCE_PRESETS,
   SpiritualGuidanceItem,
-  findSpiritualGuidance
+  findSpiritualGuidance,
+  getLocalizedSpiritualTitle,
+  getLocalizedSpiritualEmpathy,
+  getLocalizedSpiritualSunnah
 } from '../data/spiritualGuidanceData.ts';
 
 export const Phase7SpiritualGuidance: React.FC = () => {
+  const { t, isRTL, language } = useLanguage();
   const [selectedPresetId, setSelectedPresetId] = useState<string>('sadness-grief');
   const [userFeelingInput, setUserFeelingInput] = useState<string>('');
   const [userLanguage, setUserLanguage] = useState<'English' | 'Urdu'>('English');
@@ -203,10 +208,10 @@ export const Phase7SpiritualGuidance: React.FC = () => {
     setUserFeelingInput('');
     setActiveGuidance({
       title: preset.title,
-      empathy: preset.empathyOpening,
+      empathy: getLocalizedSpiritualEmpathy(preset, language),
       quranVerse: preset.quranVerse,
       masnoonDua: preset.masnoonDua,
-      sunnahActions: preset.sunnahPractices,
+      sunnahActions: getLocalizedSpiritualSunnah(preset, language),
       comfortingReminder: preset.comfortingReminder,
     });
   };
@@ -268,7 +273,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-12">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-8 max-w-5xl mx-auto pb-12">
       {/* Serene Spiritual Header */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-900 to-emerald-950/40 border border-emerald-500/20 p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
@@ -277,18 +282,18 @@ export const Phase7SpiritualGuidance: React.FC = () => {
           <div className="space-y-2">
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
               <HandHeart className="w-3.5 h-3.5" />
-              <span>Phase 7: Situation-Based Spiritual Guidance (Emotional Support)</span>
+              <span>{t('Phase 7: Situation-Based Spiritual Guidance')}</span>
             </div>
             
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white flex items-center gap-3">
-              <span>Spiritual Sanctuary & Solace</span>
+              <span>{t('Spiritual Sanctuary & Solace')}</span>
               <span className="text-emerald-400 font-arabic text-xl sm:text-2xl font-normal hidden sm:inline">
                 رَوْحٌ وَرَيْحَانٌ وَسَكِينَةٌ
               </span>
             </h1>
 
             <p className="text-sm sm:text-base text-stone-300 max-w-2xl leading-relaxed">
-              Express your feelings, sorrow, stress, or life situation. Receive heartfelt empathy, comforting Quranic verses, and authentic Masnoon Duas with complete gentleness and hope.
+              {t('Spiritual guidance intro')}
             </p>
           </div>
 
@@ -327,7 +332,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-stone-400 flex items-center gap-2">
             <Flower2 className="w-4 h-4 text-emerald-400" />
-            <span>Select Your Current Emotional State or Life Situation</span>
+            <span>{t('Select Your Current Emotional State or Life Situation')}</span>
           </h2>
           <span className="text-xs text-stone-500 font-urdu hidden sm:inline">اپنی موجودہ کیفیت کا انتخاب کریں</span>
         </div>
@@ -355,7 +360,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
                 </div>
 
                 <div className="font-medium text-xs sm:text-sm text-stone-100 group-hover:text-emerald-300 line-clamp-1">
-                  {preset.title.split('(')[0].trim()}
+                  {getLocalizedSpiritualTitle(preset, language).split('(')[0].trim()}
                 </div>
 
                 <div className="text-[11px] font-urdu text-stone-400 mt-0.5 line-clamp-1">
@@ -373,7 +378,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
           <div className="flex items-center justify-between">
             <label className="text-xs sm:text-sm font-semibold text-stone-200 flex items-center gap-2">
               <Feather className="w-4 h-4 text-emerald-400" />
-              <span>Or Describe Your Heart's Burden in Your Own Words</span>
+              <span>{t("Or Describe Your Heart's Burden in Your Own Words")}</span>
             </label>
             <span className="text-[11px] text-stone-400 font-urdu">اپنے احساسات اور دعا کے لیے لکھیں</span>
           </div>
@@ -382,7 +387,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
             <textarea
               value={userFeelingInput}
               onChange={(e) => setUserFeelingInput(e.target.value)}
-              placeholder="e.g. 'I feel anxious and overwhelmed about tomorrow's exam...', 'I am feeling broken-hearted and crying in loneliness...', or 'I made a huge mistake and feel guilty...'"
+              placeholder={t('Spiritual custom input placeholder')}
               rows={3}
               className="w-full px-4 py-3 rounded-2xl bg-stone-950/80 border border-stone-700/80 text-white placeholder-stone-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all resize-none"
             />
@@ -395,12 +400,12 @@ export const Phase7SpiritualGuidance: React.FC = () => {
               {isLoading ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Seeking Solace...</span>
+                  <span>{t('Seeking Solace...')}</span>
                 </>
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>Receive Guidance</span>
+                  <span>{t('Receive Guidance')}</span>
                 </>
               )}
             </button>
@@ -408,7 +413,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
 
           {/* Quick Prompts */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-stone-400">
-            <span className="text-stone-500">Quick prompts:</span>
+            <span className="text-stone-500">{t('Quick prompts')}:</span>
             {[
               'I feel sad and want to cry',
               'Exams anxiety and fear of failure',
@@ -443,10 +448,10 @@ export const Phase7SpiritualGuidance: React.FC = () => {
               </div>
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-teal-400 font-semibold">
-                  1. Empathy First • تسلی و دلجوئی
+                  {t('1. Empathy First')}
                 </span>
                 <h3 className="text-base sm:text-lg font-bold text-white">
-                  A Gentle Embrace for Your Heart
+                  {t('A Gentle Embrace for Your Heart')}
                 </h3>
               </div>
             </div>
@@ -454,7 +459,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
             <button
               onClick={() => handleCopyText(activeGuidance.empathy, 'empathy')}
               className="p-2 rounded-xl text-stone-400 hover:text-white hover:bg-stone-800 transition-colors"
-              title="Copy comfort message"
+              title={t('Copy comfort message')}
             >
               {copiedSection === 'empathy' ? (
                 <Check className="w-4 h-4 text-emerald-400" />
@@ -481,12 +486,12 @@ export const Phase7SpiritualGuidance: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
-                    2. Quranic Tranquility (Sakeenah) • قرآنی سکینہ
+                    {t('2. Quranic Tranquility (Sakeenah)')}
                   </span>
                   <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                    <span>Surah {activeGuidance.quranVerse.surahName}</span>
+                    <span>{t('Surah')} {activeGuidance.quranVerse.surahName}</span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-mono">
-                      Ayah {activeGuidance.quranVerse.ayahNumber}
+                      {t('Ayah')} {activeGuidance.quranVerse.ayahNumber}
                     </span>
                   </h3>
                 </div>
@@ -708,7 +713,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
           <div className="rounded-3xl bg-stone-900 border border-stone-800 p-6 sm:p-7 shadow-xl">
             <h4 className="text-sm font-semibold uppercase tracking-wider text-stone-400 mb-4 flex items-center gap-2">
               <Compass className="w-4 h-4 text-emerald-400" />
-              <span>4. Practical Sunnah Steps for Immediate Relief</span>
+              <span>{t('4. Practical Sunnah Steps for Immediate Relief')}</span>
             </h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -740,7 +745,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs text-emerald-400 font-semibold uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Instant Heart-Soother Dhikr (Remembrance)</span>
+                <span>{t('Instant Heart-Soother Dhikr (Remembrance)')}</span>
               </div>
               <h3 className="text-lg font-bold text-white mt-1">
                 Calm Your Heart Right Now
@@ -805,7 +810,7 @@ export const Phase7SpiritualGuidance: React.FC = () => {
                 className="text-xs text-stone-500 hover:text-stone-300 flex items-center gap-1 transition-colors"
               >
                 <RefreshCw className="w-3 h-3" />
-                <span>Reset Count</span>
+                <span>{t('Reset Count')}</span>
               </button>
             </div>
           </div>

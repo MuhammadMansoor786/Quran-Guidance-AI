@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuran } from '../context/QuranContext.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { apiFetch } from '../utils/api.ts';
 import { AnswerMarkdownRenderer } from './AnswerMarkdownRenderer.tsx';
 import { SURAHS_LIST, SurahMeta } from '../data/quranSurahs.ts';
@@ -26,6 +27,7 @@ import {
 export const Phase1RecitationChecker: React.FC = () => {
   const { recitationTarget } = useQuran();
   const { user: authUser, logout } = useAuth();
+  const { t, isRTL } = useLanguage();
 
   // Selection states
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number>(recitationTarget?.surahNum || 1);
@@ -161,7 +163,7 @@ export const Phase1RecitationChecker: React.FC = () => {
       }, 1000);
     } catch (err: any) {
       console.warn('Microphone permission error:', err);
-      setMicError('Microphone access was denied or is not available. Please allow microphone permissions and try again.');
+      setMicError(t('Microphone access was denied or is not available. Please allow microphone permissions and try again.'));
     }
   };
 
@@ -314,7 +316,7 @@ export const Phase1RecitationChecker: React.FC = () => {
   const currentSurah = SURAHS_LIST.find((s) => s.number === selectedSurahNumber) || SURAHS_LIST[0];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-5xl mx-auto space-y-6">
       {/* Top Banner & Title */}
       <div className="bg-gradient-to-r from-emerald-950/60 via-stone-900 to-teal-950/60 border border-emerald-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl -z-10 pointer-events-none" />
@@ -322,23 +324,23 @@ export const Phase1RecitationChecker: React.FC = () => {
           <div>
             <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold mb-2 border border-emerald-500/30">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Phase 1 — AI Tilawat Checking Engine</span>
+              <span>{t('Phase 1 — AI Tilawat Checking Engine')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              AI Recitation & Memorization Checker
+              {t('AI Recitation & Memorization Checker')}
             </h1>
             <p className="text-sm text-stone-300 mt-1 max-w-2xl font-urdu leading-relaxed">
-              خود تلاوت کریں، مائیکروفون سے ریکارڈ کریں، اور اے آئی آپ کی چھوڑی ہوئی (Missing)، غلط (Substituted) اور اضافی الفاظ کی نشاندہی کرے گا۔
+              {t('Phase 1 banner description')}
             </p>
           </div>
 
           {/* Quick preset selector button */}
           <div className="bg-stone-950/70 border border-stone-800 rounded-xl p-3 text-xs text-stone-300 w-full md:w-auto">
-            <div className="text-stone-400 font-medium mb-1">Selected Passage:</div>
+            <div className="text-stone-400 font-medium mb-1">{t('Selected Passage:')}</div>
             <div className="font-bold text-white flex items-center gap-2">
               <span>Surah {currentSurah.nameTransliterated}</span>
               <span className="font-arabic text-emerald-400">({currentSurah.nameArabic})</span>
-              <span className="text-emerald-400">Ayat {fromAyah}–{toAyah}</span>
+              <span className="text-emerald-400" dir="ltr">{t('Ayat')} {fromAyah}–{toAyah}</span>
             </div>
           </div>
         </div>
@@ -348,7 +350,7 @@ export const Phase1RecitationChecker: React.FC = () => {
       <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 shadow-lg space-y-4">
         <div className="flex items-center justify-between border-b border-stone-800 pb-3">
           <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <span>1. Select Surah & Memorization Range</span>
+            <span>{t('1. Select Surah & Memorization Range')}</span>
           </h2>
           <span className="text-xs text-stone-400">
             {currentSurah.versesCount} total verses • {currentSurah.revelationType}
@@ -359,7 +361,7 @@ export const Phase1RecitationChecker: React.FC = () => {
           {/* Surah Dropdown */}
           <div>
             <label className="block text-xs font-medium text-stone-300 mb-1.5">
-              Select Surah (1 - 114)
+              {t('Select Surah (1 - 114)')}
             </label>
             <select
               value={selectedSurahNumber}
@@ -381,15 +383,15 @@ export const Phase1RecitationChecker: React.FC = () => {
           {/* Range Presets */}
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-stone-300 mb-1.5">
-              Memorization Range Preset
+              {t('Memorization Range Preset')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[
-                { id: '1_line', label: '1 Line (1 Ayah)' },
-                { id: '2_lines', label: '2 Lines (2 Ayat)' },
-                { id: 'half_page', label: 'Half Page (~5 Ayat)' },
-                { id: 'full', label: 'Full Surah' },
-                { id: 'custom', label: 'Custom Range' },
+                { id: '1_line', label: t('1 Line (1 Ayah)') },
+                { id: '2_lines', label: t('2 Lines (2 Ayat)') },
+                { id: 'half_page', label: t('Half Page (~5 Ayat)') },
+                { id: 'full', label: t('Full Surah') },
+                { id: 'custom', label: t('Custom Range') },
               ].map((btn) => (
                 <button
                   key={btn.id}
@@ -411,7 +413,7 @@ export const Phase1RecitationChecker: React.FC = () => {
         {rangeMode === 'custom' && (
           <div className="flex items-center space-x-4 bg-stone-950/80 p-3 rounded-xl border border-stone-800">
             <div className="flex-1">
-              <label className="block text-[11px] text-stone-400 mb-1">From Ayah</label>
+              <label className="block text-[11px] text-stone-400 mb-1">{t('From Ayah')}</label>
               <input
                 type="number"
                 min={1}
@@ -422,7 +424,7 @@ export const Phase1RecitationChecker: React.FC = () => {
               />
             </div>
             <div className="flex-1">
-              <label className="block text-[11px] text-stone-400 mb-1">To Ayah</label>
+              <label className="block text-[11px] text-stone-400 mb-1">{t('To Ayah')}</label>
               <input
                 type="number"
                 min={fromAyah}
@@ -442,7 +444,7 @@ export const Phase1RecitationChecker: React.FC = () => {
           <div className="flex items-center space-x-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
-              Target Arabic Text to Recite
+              {t('Target Arabic Text to Recite')}
             </span>
           </div>
           <span className="text-xs text-stone-400 font-urdu">
@@ -453,7 +455,7 @@ export const Phase1RecitationChecker: React.FC = () => {
         {isLoadingAyahs ? (
           <div className="py-12 flex flex-col items-center justify-center space-y-3">
             <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs text-stone-400">Loading authentic Quranic script...</p>
+            <p className="text-xs text-stone-400">{t('Loading authentic Quranic script...')}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -470,7 +472,7 @@ export const Phase1RecitationChecker: React.FC = () => {
               {selectedAyahsData.map((ayah) => (
                 <div key={ayah.ayahNumberInSurah} className="space-y-1">
                   <div className="text-emerald-400/90 font-medium">
-                    Ayah {ayah.ayahNumberInSurah}:
+                    {t('Ayah')} {ayah.ayahNumberInSurah}:
                   </div>
                   <div className="text-stone-300 font-urdu leading-relaxed text-sm">
                     {ayah.translationUrdu}
@@ -489,12 +491,12 @@ export const Phase1RecitationChecker: React.FC = () => {
       <div className="bg-gradient-to-b from-stone-900 to-stone-950 border border-stone-800 rounded-2xl p-6 shadow-xl space-y-6">
         <div className="flex items-center justify-between border-b border-stone-800 pb-3">
           <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <span>2. Recite with Microphone</span>
+            <span>{t('2. Recite with Microphone')}</span>
           </h2>
           {isRecording && (
             <span className="flex items-center space-x-1.5 text-xs text-red-400 font-bold animate-pulse">
               <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-              <span>RECORDING ({recordingSeconds}s)</span>
+              <span>{t('RECORDING')} ({recordingSeconds}s)</span>
             </span>
           )}
         </div>
@@ -504,7 +506,7 @@ export const Phase1RecitationChecker: React.FC = () => {
           <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs flex items-start space-x-3">
             <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-amber-300">Microphone Notice</p>
+              <p className="font-semibold text-amber-300">{t('Microphone Notice')}</p>
               <p className="mt-0.5">{micError}</p>
             </div>
           </div>
@@ -518,12 +520,12 @@ export const Phase1RecitationChecker: React.FC = () => {
                 onClick={startRecording}
                 disabled={isLoadingAyahs || isEvaluating}
                 className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white flex flex-col items-center justify-center shadow-xl shadow-emerald-950/60 transition-transform active:scale-95 border-4 border-stone-900 disabled:opacity-50"
-                aria-label="Start recording tilawat"
+                aria-label={t('Start recording tilawat')}
               >
                 <Mic className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
               </button>
               <div className="text-center">
-                <span className="text-sm font-semibold text-white block">Tap to Start Tilawat</span>
+                <span className="text-sm font-semibold text-white block">{t('Tap to Start Tilawat')}</span>
                 <span className="text-xs text-stone-400 font-urdu">مائیک بٹن دبائیں اور واضح آواز میں تلاوت کریں</span>
               </div>
             </div>
@@ -555,13 +557,13 @@ export const Phase1RecitationChecker: React.FC = () => {
                   className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold flex items-center space-x-2 shadow-lg shadow-red-950/50"
                 >
                   <Square className="w-4 h-4 fill-white" />
-                  <span>Finish & Analyze</span>
+                  <span>{t('Finish & Analyze')}</span>
                 </button>
                 <button
                   onClick={cancelRecording}
                   className="px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-semibold"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
               </div>
             </div>
@@ -572,13 +574,13 @@ export const Phase1RecitationChecker: React.FC = () => {
             <div className="w-full max-w-lg bg-stone-950 p-4 rounded-xl border border-stone-800 space-y-3">
               <div className="flex items-center justify-between text-xs text-stone-300">
                 <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4" /> Recitation Recorded ({recordingSeconds}s)
+                  <CheckCircle className="w-4 h-4" /> {t('Recitation Recorded')} ({recordingSeconds}s)
                 </span>
                 <button
                   onClick={startRecording}
                   className="text-stone-400 hover:text-white flex items-center gap-1 text-xs"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> Re-record
+                  <RotateCcw className="w-3.5 h-3.5" /> {t('Re-record')}
                 </button>
               </div>
 
@@ -602,11 +604,11 @@ export const Phase1RecitationChecker: React.FC = () => {
                       }
                     }}
                     className="p-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500"
-                    aria-label="Play recording"
+                    aria-label={t('Play recording')}
                   >
                     {isPlayingRecorded ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-white" />}
                   </button>
-                  <span className="text-xs text-stone-300">Listen back to your recording</span>
+                  <span className="text-xs text-stone-300">{t('Listen back to your recording')}</span>
                 </div>
               )}
 
@@ -619,12 +621,12 @@ export const Phase1RecitationChecker: React.FC = () => {
                   {isEvaluating ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>AI Analyzing Quran Recitation...</span>
+                      <span>{t('AI Analyzing Quran Recitation...')}</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-4 h-4" />
-                      <span>Check Recitation Errors with AI</span>
+                      <span>{t('Check Recitation Errors with AI')}</span>
                     </>
                   )}
                 </button>
@@ -640,7 +642,7 @@ export const Phase1RecitationChecker: React.FC = () => {
         <div className="bg-stone-900 border border-stone-800 rounded-2xl p-6 shadow-2xl space-y-6 animate-in fade-in duration-300">
           {historySaveError && (
             <p role="alert" className="rounded-xl border border-amber-800/70 bg-amber-950/30 px-4 py-3 text-xs text-amber-200">
-              This result is available in this session, but could not be saved to your account history: {historySaveError}
+              {t('Session save notice')} {historySaveError}
             </p>
           )}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-stone-800 pb-4">
@@ -658,15 +660,15 @@ export const Phase1RecitationChecker: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>Recitation Accuracy Result</span>
+                  <span>{t('Recitation Accuracy Result')}</span>
                   {evaluationResult.accuracyScore >= 90 && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold">
-                      Excellent Mumtaz
+                      {t('Excellent Mumtaz')}
                     </span>
                   )}
                 </h3>
                 <p className="text-xs text-stone-400">
-                  Evaluated against authentic Quranic Arabic text
+                  {t('Evaluated against authentic Quranic Arabic text')}
                 </p>
               </div>
             </div>
@@ -680,7 +682,7 @@ export const Phase1RecitationChecker: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-750 text-stone-200 text-xs font-semibold flex items-center space-x-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Try Again</span>
+                <span>{t('Try Again')}</span>
               </button>
             </div>
           </div>
@@ -688,7 +690,7 @@ export const Phase1RecitationChecker: React.FC = () => {
           {/* Metric Badges */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-stone-950/80 border border-emerald-500/30 p-3 rounded-xl">
-              <span className="text-[11px] text-stone-400 uppercase font-semibold">Correct Words</span>
+              <span className="text-[11px] text-stone-400 uppercase font-semibold">{t('Correct Words')}</span>
               <div className="text-xl font-bold text-emerald-400 mt-1">
                 {evaluationResult.correctWordsCount} / {evaluationResult.totalExpectedWords}
               </div>
@@ -696,7 +698,7 @@ export const Phase1RecitationChecker: React.FC = () => {
             </div>
 
             <div className="bg-stone-950/80 border border-amber-500/30 p-3 rounded-xl">
-              <span className="text-[11px] text-stone-400 uppercase font-semibold">Missing (Omissions)</span>
+              <span className="text-[11px] text-stone-400 uppercase font-semibold">{t('Missing (Omissions)')}</span>
               <div className="text-xl font-bold text-amber-400 mt-1">
                 {evaluationResult.omissionsCount}
               </div>
@@ -704,7 +706,7 @@ export const Phase1RecitationChecker: React.FC = () => {
             </div>
 
             <div className="bg-stone-950/80 border border-rose-500/30 p-3 rounded-xl">
-              <span className="text-[11px] text-stone-400 uppercase font-semibold">Incorrect (Substitutions)</span>
+              <span className="text-[11px] text-stone-400 uppercase font-semibold">{t('Incorrect (Substitutions)')}</span>
               <div className="text-xl font-bold text-rose-400 mt-1">
                 {evaluationResult.substitutionsCount}
               </div>
@@ -712,7 +714,7 @@ export const Phase1RecitationChecker: React.FC = () => {
             </div>
 
             <div className="bg-stone-950/80 border border-purple-500/30 p-3 rounded-xl">
-              <span className="text-[11px] text-stone-400 uppercase font-semibold">Extra Words (Additions)</span>
+              <span className="text-[11px] text-stone-400 uppercase font-semibold">{t('Extra Words (Additions)')}</span>
               <div className="text-xl font-bold text-purple-400 mt-1">
                 {evaluationResult.additionsCount}
               </div>
@@ -724,20 +726,20 @@ export const Phase1RecitationChecker: React.FC = () => {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-stone-300 uppercase tracking-wider">
-                Word-by-Word Alignment & Error Highlighting:
+                {t('Word-by-Word Alignment & Error Highlighting')}
               </span>
               <div className="flex items-center space-x-3 text-[11px]">
                 <span className="flex items-center gap-1 text-emerald-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Correct
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> {t('Correct')}
                 </span>
                 <span className="flex items-center gap-1 text-amber-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Missing
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> {t('Missing')}
                 </span>
                 <span className="flex items-center gap-1 text-rose-400">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Mistake
                 </span>
                 <span className="flex items-center gap-1 text-purple-400">
-                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500" /> Extra
+                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500" /> {t('Extra')}
                 </span>
               </div>
             </div>
@@ -753,7 +755,7 @@ export const Phase1RecitationChecker: React.FC = () => {
                     <span
                       key={idx}
                       className="px-2 py-1 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 hover:scale-105 transition-transform"
-                      title="Correctly recited"
+                      title={t('Correctly recited')}
                     >
                       {item.expectedTashkeel || item.expectedWord}
                     </span>
@@ -765,7 +767,7 @@ export const Phase1RecitationChecker: React.FC = () => {
                     <span
                       key={idx}
                       className="px-2 py-1 rounded-lg bg-amber-950/70 text-amber-300 border border-amber-500/50 line-through decoration-amber-400 decoration-2 hover:scale-105 transition-transform"
-                      title={`Missing word: was not heard in your recitation: ${item.expectedWord}`}
+                      title={`${t('Missing word')}: ${item.expectedWord}`}
                     >
                       {item.expectedTashkeel || item.expectedWord}
                     </span>
@@ -777,7 +779,7 @@ export const Phase1RecitationChecker: React.FC = () => {
                     <span
                       key={idx}
                       className="px-2 py-1 rounded-lg bg-rose-950/70 text-rose-300 border border-rose-500/60 hover:scale-105 transition-transform"
-                      title={`Mistake: Expected "${item.expectedWord}", but heard "${item.transcribedWord}"`}
+                      title={`${t('Mistake')}: ${item.expectedWord} / ${item.transcribedWord}`}
                     >
                       {item.expectedTashkeel || item.expectedWord}
                       <span className="text-[11px] block font-sans text-rose-400 -mt-1 font-normal">
@@ -792,7 +794,7 @@ export const Phase1RecitationChecker: React.FC = () => {
                     <span
                       key={idx}
                       className="px-2 py-1 rounded-lg bg-purple-950/70 text-purple-300 border border-purple-500/50 hover:scale-105 transition-transform"
-                      title="Extra word recited"
+                      title={t('Extra word recited')}
                     >
                       +{item.transcribedWord}
                     </span>
@@ -824,12 +826,12 @@ export const Phase1RecitationChecker: React.FC = () => {
           {(assistantFeedback || feedbackError || isEvaluating) && (
             <div className="bg-stone-950/60 border border-emerald-500/20 rounded-xl p-4 space-y-3">
               <span className="font-bold text-emerald-300 uppercase tracking-wider block text-xs">
-                AI Recitation Guidance
+                {t('AI Recitation Guidance')}
               </span>
               {isEvaluating && !assistantFeedback && (
                 <div className="flex items-center gap-2 text-xs text-stone-400" role="status">
                   <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-                  <span>Preparing personalized guidance...</span>
+                  <span>{t('Preparing personalized guidance...')}</span>
                 </div>
               )}
               {assistantFeedback && (

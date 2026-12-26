@@ -50,6 +50,62 @@ const formatHistoryDate = (value: string) => {
   return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
 };
 
+const containsArabicScript = (value: string): boolean => /[\u0600-\u06FF]/.test(value);
+
+const ChatResponseContent: React.FC<{ content: string }> = ({ content }) => {
+  const lines = content.split('\n');
+  const segments: Array<{ type: 'arabic' | 'text'; content: string }> = [];
+
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (segments.length > 0 && segments[segments.length - 1].type === 'text') {
+        segments[segments.length - 1].content += '\n';
+      }
+      return;
+    }
+
+    if (containsArabicScript(trimmed)) {
+      const citationMatch = trimmed.match(/^(.+?)\s*(\(Surah\s+\d+:\d+\))\s*$/);
+      if (citationMatch) {
+        segments.push({ type: 'arabic', content: citationMatch[1].replace(/^>\s*/, '') });
+        segments.push({ type: 'text', content: citationMatch[2] });
+      } else {
+        segments.push({ type: 'arabic', content: trimmed.replace(/^>\s*/, '') });
+      }
+      return;
+    }
+
+    const previous = segments.length > 0 ? segments[segments.length - 1] : undefined;
+    if (previous?.type === 'text') {
+      previous.content += `\n${trimmed}`;
+    } else {
+      segments.push({ type: 'text', content: trimmed });
+    }
+  });
+
+  return (
+    <div dir="ltr" className="space-y-2">
+      {segments.map((segment, index) => (
+        segment.type === 'arabic' ? (
+          <div
+            key={index}
+            dir="rtl"
+            lang="ar"
+            className="rounded-xl border border-amber-500/25 bg-stone-950/70 px-4 py-3 text-right font-quran text-lg sm:text-xl leading-[2.1] text-amber-100"
+          >
+            {segment.content}
+          </div>
+        ) : (
+          <div key={index} dir="ltr" className="text-left">
+            <AnswerMarkdownRenderer content={segment.content} />
+          </div>
+        )
+      ))}
+    </div>
+  );
+};
+
 export const ModernChatDashboard: React.FC = () => {
   const { user } = useQuran();
   const { user: authUser, logout } = useAuth();
@@ -270,7 +326,7 @@ export const ModernChatDashboard: React.FC = () => {
                     </span>
                     <span className="text-[10px] text-stone-600">{formatTime(item.timestamp)}</span>
                   </div>
-                  <p className="line-clamp-2 text-xs leading-5 text-stone-300 group-hover:text-white">
+                  <p className="break-words whitespace-normal [overflow-wrap:anywhere] text-xs leading-5 text-stone-300 group-hover:text-white">
                     {item.user_prompt}
                   </p>
                 </button>
@@ -334,7 +390,7 @@ export const ModernChatDashboard: React.FC = () => {
                   >
                     {message.role === 'assistant' ? (
                       <div dir="auto" className="break-words text-sm leading-7 [&_p]:my-1">
-                        <AnswerMarkdownRenderer content={message.content} />
+                        <ChatResponseContent content={message.content} />
                       </div>
                     ) : (
                       <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-7">{message.content}</p>

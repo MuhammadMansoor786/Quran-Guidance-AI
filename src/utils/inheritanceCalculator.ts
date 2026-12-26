@@ -29,6 +29,7 @@ export interface HeirDistribution {
   amountPerPerson: number;
   roleType: 'Zawil-Furoodh (اصحاب الفروض)' | 'Asaba (عصبہ - Residuary)';
   quranicEvidence: string;
+  relationRoman?: string;
 }
 
 export interface CalculationStep {
@@ -39,6 +40,8 @@ export interface CalculationStep {
   explanationUrdu: string;
   mathFormula?: string;
   resultingAmount?: number;
+  titleRoman?: string;
+  explanationRoman?: string;
 }
 
 export interface InheritanceCalculationResult {

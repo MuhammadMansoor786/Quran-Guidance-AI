@@ -10,7 +10,21 @@ export interface MasnoonDua {
   reference: string;
   targetCount: number; // e.g. 1, 3, 33, 100
   occasion: string;
+  romanTitle?: string;
+  romanTranslation?: string;
+  romanOccasion?: string;
 }
+
+export type MasnoonLanguage = 'en' | 'ur' | 'roman';
+
+export const getLocalizedDuaTitle = (dua: MasnoonDua, language: MasnoonLanguage): string =>
+  language === 'ur' ? dua.urduTitle : language === 'roman' ? (dua.romanTitle || dua.title) : dua.title;
+
+export const getLocalizedDuaTranslation = (dua: MasnoonDua, language: MasnoonLanguage): string =>
+  language === 'ur' ? dua.urduTranslation : language === 'roman' ? (dua.romanTranslation || dua.englishTranslation) : dua.englishTranslation;
+
+export const getLocalizedDuaOccasion = (dua: MasnoonDua, language: MasnoonLanguage): string =>
+  language === 'roman' ? (dua.romanOccasion || dua.occasion) : language === 'ur' ? dua.occasion : dua.occasion;
 
 export const MASNOON_DUAS: MasnoonDua[] = [
   // --- NAMAZ ZAROORI PARHAI ---
